@@ -1,0 +1,64 @@
+# ═══════════════════════════════════════════════════════════════
+# Configuración de Polymatux — Sócrates de Silicio
+# ═══════════════════════════════════════════════════════════════
+#
+# 📌 Cuentas de Google Drive utilizadas:
+#   - jorge3153047675@gmail.com  → Mnemosfera (bóveda Obsidian)
+#   - kinetox.libros@gmail.com   → Biblioteca EPUB
+#
+# Las rutas se configuran automáticamente con el instalador:
+#   python instalar_polymatux.py
+#
+# ═══════════════════════════════════════════════════════════════
+
+dispositivo:
+  nombre: "laptop-principal"
+  modo_operacion: "hibrido"        # "hibrido", "local" (solo Ollama) o "nube" (solo DeepSeek)
+
+rutas:
+  # ─── Bóveda de Obsidian (Mnemosfera) ────────────────────────
+  # Ruta completa a la carpeta que contiene .obsidian/
+  # Ej: C:\Users\Usuario\Mi unidad (jorge3153047675@gmail.com)\Mnemosfera\Mnemosfera
+  boveda_obsidian: "RUTA_A_TU_BOVEDA"
+
+  # ─── Transcripciones de YouTube ─────────────────────────────
+  # Subcarpeta dentro de la bóveda donde se guardan las transcripciones
+  carpeta_transcripciones: "RUTA_A_TRANSCRIPCIONES"
+
+  # ─── Artículos destilados ───────────────────────────────────
+  # Subcarpeta dentro de la bóveda donde se guardan los artículos procesados
+  carpeta_articulos: "RUTA_A_ARTICULOS"
+
+  # ─── Biblioteca EPUB ────────────────────────────────────────
+  # Ruta a la biblioteca de libros electrónicos (cuenta kinetox.libros@gmail.com)
+  # Ej: C:\Users\Usuario\Mi unidad (kinetox.libros@gmail.com)\Biblioteca Calibre
+  carpeta_biblioteca_epub: "RUTA_A_BIBLIOTECA"
+
+  # ─── Minutas de reuniones ───────────────────────────────────
+  # Carpeta local (no en Drive) donde se guardan los PDFs generados
+  carpeta_minutas: "minutas_generadas"
+
+motores:
+  voz: "piper"                     # Motor de voz: "piper" (único soportado)
+  intencion: "hibrido"             # "hibrido", "local" o "nube"
+
+musica:
+  fuente_default: "musicbee"       # Reproductor por defecto
+
+marca_agua:
+  texto: "Creado con Polymatux, Socrates de Silicio"
+  posicion: "pie_pagina"
+
+apis:
+  # ─── DeepSeek API ───────────────────────────────────────────
+  # Obtén tu API key en: https://platform.deepseek.com/api_keys
+  deepseek_key: "TU_CLAVE_AQUI"
+
+# ─── Ollama (modelos locales) ─────────────────────────────────
+# Si tienes Ollama instalado, las tareas básicas usarán modelos locales
+# en lugar de DeepSeek. No requiere configuración adicional.
+# Descarga Ollama en: https://ollama.com
+ollama:
+  url: "http://localhost:11434/v1"
+  modelo_rapido: "qwen2.5:3b"     # Para corregir, resumir
+  modelo_preciso: "qwen2.5:3b"    # Para traducir, expandir, comparar

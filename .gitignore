@@ -1,0 +1,43 @@
+# Entorno virtual
+venv/
+
+# Configuración local (contiene API keys)
+config/config.yaml
+
+# Caché de Python
+__pycache__/
+*.pyc
+
+# Bases de datos locales
+*.db
+historial_portapapeles.db
+
+# Archivos de audio temporales
+*.wav
+
+# Variables de entorno
+.env
+
+# Capturas de pantalla
+capturas_polymatux/
+
+# Bases de datos vectoriales LanceDB (datos locales)
+lancedb_biblioteca_personal/
+lancedb_material_externo/
+lancedb_mnemosfera/
+lancedb_prueba/
+
+# Imágenes generadas
+polymatux_emblema.png
+polymatux_emblema_bg.png
+polymatux_icon.png
+polymatux.ico
+
+# Minutas generadas
+minutas_generadas/
+
+# Modelos de voz (Piper TTS)
+piper/
+
+# Archivos temporales
+*.tmp
