@@ -1,104 +1,62 @@
-import os
-import re
 import yaml
 import pyperclip
 from llm_cliente import crear_cliente_deepseek
+from formato_nota import INSTRUCCIONES_FILOSOFICAS, renderizar_nota
+
 
 with open("config/config.yaml", "r", encoding="utf-8") as archivo:
     config = yaml.safe_load(archivo)
 
 CARPETA_DESTINO = config["rutas"]["carpeta_articulos"]
 
+
 def procesar_con_deepseek(texto_articulo):
     cliente, modelo = crear_cliente_deepseek()
+    instrucciones = f"""{INSTRUCCIONES_FILOSOFICAS}
+
+ORIGEN: artículo escrito. Conserva la tesis y la arquitectura argumental del autor; distingue con claridad lo que sostiene el texto de tus resonancias interpretativas. Traduce al español cuando sea necesario. El desarrollo del artículo debe quedar entre 500 y 900 palabras si el original tiene esa extensión o más; si es más breve, respeta su longitud natural.
+
+Devuelve exactamente estos campos, en este orden:
+TITULO: título fiel a la fuente, claro y sugerente
+TESIS_INTERPRETATIVA: una formulación breve que revele el núcleo de sentido, sin atribuir al autor más de lo que sostiene
+SINTESIS: síntesis de 3 a 5 líneas
+RECORRIDO: 3 a 6 viñetas que reconstruyan cómo avanza el argumento
+CONCEPTOS: 4 a 7 viñetas; explica qué significa cada concepto en el artículo
+RESONANCIAS: 1 a 4 viñetas de diálogo pertinente con pensadores u obras, o «Ninguna» si no hay una conexión sólida
+TENSIONES: 2 a 4 viñetas con ambigüedades, paradojas o preguntas que la fuente deja abiertas
+PREGUNTAS: 3 a 5 preguntas genuinas que inviten a continuar la reflexión, sin convertirlas en tareas
+IDEAS_CLAVE: 3 a 6 términos breves separados por comas
+ENTIDADES: personas y obras relevantes, separadas por comas; «Ninguna» si no hay
+TEXTO_DESTILADO: desarrollo fiel y legible del artículo. Quita redundancias y conserva razonamientos, matices y ejemplos decisivos. No inventes citas textuales."""
+
     respuesta = cliente.chat.completions.create(
         model=modelo,
         messages=[
-            {"role": "system", "content": """Recibirás el texto de un artículo web (posiblemente en inglés u otro idioma).
-TRADÚCELO COMPLETAMENTE AL ESPAÑOL y luego genera el análisis en español.
-
-Genera una respuesta con EXACTAMENTE este formato, sin texto adicional, TODO EN ESPAÑOL:
-
-TITULO: (un título descriptivo en español según la temática real del artículo)
-SINTESIS: (3 a 5 líneas en español resumiendo lo esencial)
-IDEAS_CLAVE: (entre 3 y 5 palabras clave en español de un solo término cada una, separadas por comas, sin nombres propios)
-ENTIDADES: (nombres propios relevantes: autores, científicos, personas, obras mencionadas. Separados por comas. Si no hay, escribe "Ninguna")
-TEXTO_PROCESADO: (el texto del artículo TRADUCIDO AL ESPAÑOL, pulido de errores obvios si los hay, entre 500 y 900 palabras si el original es más largo, condensando de forma inteligente preservando los argumentos centrales)"""},
-            {"role": "user", "content": texto_articulo}
-        ]
+            {"role": "system", "content": instrucciones},
+            {"role": "user", "content": texto_articulo},
+        ],
     )
     return respuesta.choices[0].message.content
 
+
 def guardar_nota(contenido_procesado, fuente):
-    lineas = contenido_procesado.split("\n")
-    titulo, sintesis, ideas_clave, entidades, texto_procesado = "", "", "", "", ""
-    seccion_actual = None
+    return renderizar_nota(
+        respuesta=contenido_procesado,
+        fuente=fuente or "No especificada",
+        tipo="articulo",
+        carpeta_destino=CARPETA_DESTINO,
+        max_palabras=900,
+    )
 
-    for linea in lineas:
-        if linea.startswith("TITULO:"):
-            titulo = linea.replace("TITULO:", "").strip()
-        elif linea.startswith("SINTESIS:"):
-            seccion_actual = "sintesis"
-            sintesis = linea.replace("SINTESIS:", "").strip()
-        elif linea.startswith("IDEAS_CLAVE:"):
-            seccion_actual = "ideas"
-            ideas_clave = linea.replace("IDEAS_CLAVE:", "").strip()
-        elif linea.startswith("ENTIDADES:"):
-            seccion_actual = "entidades"
-            entidades = linea.replace("ENTIDADES:", "").strip()
-        elif linea.startswith("TEXTO_PROCESADO:"):
-            seccion_actual = "texto"
-            texto_procesado = linea.replace("TEXTO_PROCESADO:", "").strip()
-        elif seccion_actual == "sintesis":
-            sintesis += " " + linea.strip()
-        elif seccion_actual == "texto":
-            texto_procesado += " " + linea.strip()
-
-    nombre_archivo_limpio = re.sub(r'[<>:"/\\|?*]', '', titulo)[:60]
-    ideas_clave_enlazadas = ", ".join([f"[[{p.strip()}]]" for p in ideas_clave.split(",") if p.strip()])
-
-    if entidades.strip().lower() == "ninguna":
-        entidades_enlazadas = "Ninguna"
-    else:
-        entidades_enlazadas = ", ".join([f"[[{item.strip()}]]" for item in entidades.split(",") if item.strip()])
-
-    import random, string
-    id_unico = ''.join(random.choices(string.ascii_lowercase + string.digits, k=8))
-    nombre_archivo = f"{nombre_archivo_limpio}-{id_unico}.md"
-
-    os.makedirs(CARPETA_DESTINO, exist_ok=True)
-    ruta_completa = os.path.join(CARPETA_DESTINO, nombre_archivo)
-
-    contenido_md = f"""# {titulo}
-
-## Síntesis rápida
-
-{sintesis}
-
-## Artículo
-
-{texto_procesado}
-
----
-
-**Fuente:** {fuente}
-**Ideas clave:** {ideas_clave_enlazadas}
-**Entidades:** {entidades_enlazadas}
-"""
-
-    with open(ruta_completa, "w", encoding="utf-8") as archivo:
-        archivo.write(contenido_md)
-
-    return ruta_completa
 
 if __name__ == "__main__":
-    input("Selecciona y copia (Ctrl+C) el texto del artículo que quieres destilar, luego presiona Enter aquí...")
+    input("Copia el texto del artículo y presiona Enter aquí...")
     texto_copiado = pyperclip.paste()
 
     if not texto_copiado.strip():
         print("No hay texto en el portapapeles.")
     else:
-        fuente = input("Pega la URL de origen (o presiona Enter para omitir): ").strip() or "No especificada"
+        fuente = input("Pega la URL de origen (o presiona Enter para omitir): ").strip()
         print("Procesando con DeepSeek...")
         resultado = procesar_con_deepseek(texto_copiado)
         ruta_guardada = guardar_nota(resultado, fuente)

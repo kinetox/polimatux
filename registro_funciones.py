@@ -83,14 +83,14 @@ def envoltorio_transcribir_youtube(url):
         return f"Error al transcribir YouTube: {e}"
 
 
-def envoltorio_destilar_articulo():
+def envoltorio_destilar_articulo(fuente):
     import pyperclip
     from destilar_articulo import procesar_con_deepseek, guardar_nota
     texto_copiado = pyperclip.paste()
     if not texto_copiado.strip():
         return "Error: no hay texto en el portapapeles. Copia el articulo primero."
     resultado = procesar_con_deepseek(texto_copiado)
-    ruta = guardar_nota(resultado, "Portapapeles")
+    ruta = guardar_nota(resultado, fuente)
     return f"Articulo destilado y guardado en:\n{ruta}"
 
 
@@ -144,8 +144,9 @@ CATALOGO = {
     },
     "Destilar articulo (desde portapapeles)": {
         "funcion": envoltorio_destilar_articulo,
-        "necesita_entrada": False,
-        "descripcion": "Copia un articulo web y lo destila en una nota estructurada",
+        "necesita_entrada": True,
+        "etiqueta_entrada": "Copia el artículo al portapapeles y pega aquí su URL:",
+        "descripcion": "Destila el artículo copiado y conserva su URL en los metadatos",
         "categoria": "Texto"
     },
 
