@@ -7,18 +7,14 @@ Asistente personal inteligente con interfaz gráfica, diseñado para integrarse 
 | Categoría | Funciones |
 |-----------|-----------|
 | **Texto** | Corrección, traducción, resumen, expansión de ideas, destilado de artículos |
-| **Búsqueda** | Web (Google/YouTube), búsqueda semántica en Mnemosfera y material externo |
-| **Voz** | Texto a voz, dictado directo, notas de voz estructuradas, conversación por voz |
-| **Multimedia** | OCR en imágenes, reproducción de música, transcripción de YouTube |
-| **Sistema** | Apertura de aplicaciones, gestión de energía, respaldo de carpetas, portapapeles |
-| **Análisis** | Comparación de textos, interlocutor socrático, minutas de reuniones |
+| **Búsqueda** | Web (Google/YouTube), búsqueda de notas por nombre en Mnemosfera |
+| **Multimedia** | Reproducción de música, transcripción de YouTube |
+| **Análisis** | Comparación de textos, interlocutor socrático |
 
 ## 📋 Requisitos
 
 - **Python 3.10** o superior
-- **Google Drive Desktop** sincronizado con las cuentas:
-  - `jorge3153047675@gmail.com` → Mnemosfera (bóveda Obsidian)
-  - `kinetox.libros@gmail.com` → Biblioteca EPUB (opcional)
+- **Google Drive Desktop** sincronizando la carpeta local de tu bóveda Obsidian
 - **DeepSeek API key** (para funciones de IA)
 - **Ollama** (opcional) — para usar modelos locales en lugar de DeepSeek
 
@@ -26,8 +22,8 @@ Asistente personal inteligente con interfaz gráfica, diseñado para integrarse 
 
 ```bash
 # 1. Clonar el repositorio
-git clone https://github.com/TU_USUARIO/Polymatux.git
-cd Polymatux
+git clone https://github.com/kinetox/polimatux.git
+cd polimatux
 
 # 2. Ejecutar el instalador automático
 python instalar_polymatux.py
@@ -36,11 +32,9 @@ python instalar_polymatux.py
 El instalador hará todo automáticamente:
 
 1. ✅ Crear el entorno virtual e instalar dependencias
-2. ✅ Detectar tu bóveda de Obsidian en Google Drive
-3. ✅ Detectar tu biblioteca EPUB en Google Drive
-4. ✅ Generar `config/config.yaml` con las rutas correctas
-5. ✅ Crear carpetas locales necesarias
-6. ✅ Instalar acceso directo en el escritorio (opcional)
+2. ✅ Elegir y validar la carpeta local de tu bóveda de Obsidian
+3. ✅ Mostrar las carpetas de destino y generar la configuración local
+4. ✅ Instalar acceso directo en el escritorio (opcional)
 
 ## 🔧 Instalación manual
 
@@ -67,10 +61,16 @@ cp config\config.yaml.example config\config.yaml
 python interfaz_polymatux.py
 ```
 
-## 📁 Estructura de carpetas en Drive
+La configuración (`config/config.yaml`) se crea en cada laptop y no se comparte
+por GitHub: cada equipo puede tener una ruta local de Google Drive distinta. La
+clave de DeepSeek tampoco debe subirse al repositorio. En las demás laptops,
+clona el repositorio, ejecuta el instalador y selecciona allí la bóveda ya
+sincronizada por Google Drive. Las notas sí se sincronizan dentro de la bóveda.
+
+## 📁 Carpetas de destino en la bóveda
 
 ```
-Mi unidad (jorge3153047675@gmail.com)/
+Mi unidad de Google Drive/
 └── Mnemosfera/
     └── Mnemosfera/                    ← Bóveda Obsidian
         ├── Oráculo Polymatux/
@@ -80,8 +80,6 @@ Mi unidad (jorge3153047675@gmail.com)/
         ├── Mnemoverso Episteme/
         └── ...
 
-Mi unidad (kinetox.libros@gmail.com)/
-└── Biblioteca Calibre/               ← Libros EPUB
 ```
 
 > **Nota:** Las carpetas se sincronizan automáticamente entre dispositivos vía Google Drive.
@@ -95,8 +93,6 @@ rutas:
   boveda_obsidian: "RUTA_A_TU_BOVEDA"           # Bóveda de Obsidian
   carpeta_transcripciones: "RUTA_TRANSCRIPCIONES" # Transcripciones de YouTube
   carpeta_articulos: "RUTA_ARTICULOS"            # Artículos destilados
-  carpeta_biblioteca_epub: "RUTA_EPUB"           # Biblioteca Calibre
-  carpeta_minutas: "minutas_generadas"           # Minutas PDF (local)
 
 apis:
   deepseek_key: "TU_CLAVE_AQUI"                  # API key de DeepSeek
@@ -112,11 +108,8 @@ python -m pytest tests/ -v
 
 - **PyQt6** — Interfaz gráfica
 - **OpenAI** — Cliente DeepSeek API
-- **LanceDB + Sentence-Transformers** — Búsqueda semántica
-- **Faster-Whisper** — Transcripción de voz
-- **Piper TTS** — Síntesis de voz
-- **EbookLib + BeautifulSoup** — Procesamiento de EPUB
-- **ReportLab** — Generación de PDFs
+- **YouTube Transcript API** — Obtención de subtítulos de videos
+- **Pyperclip** — Captura de texto desde el portapapeles
 
 ## 🔒 Privacidad
 

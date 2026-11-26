@@ -10,46 +10,19 @@ openai>=2.48.0
 
 # === Configuración ===
 PyYAML>=6.0.3
-python-dotenv>=1.2.2
-
-# === Voz / Audio ===
-sounddevice>=0.5.5
-faster-whisper>=1.2.1
-scipy>=1.18.0
-numpy>=2.5.1
-
-# === OCR ===
-pytesseract>=0.3.13
 pillow>=12.3.0
 
 # === Portapapeles ===
 pyperclip>=1.11.0
 
-# === Búsqueda semántica / Bases de datos vectoriales ===
-lancedb>=0.34.0
-sentence-transformers>=5.6.1
-
 # === YouTube ===
 youtube-transcript-api>=1.2.4
 
-# === PDFs ===
-reportlab>=5.0.0
-
-# === EPUB ===
-EbookLib>=0.20
-beautifulsoup4>=4.15.0
-
-# === Automatización del sistema ===
+# === Acceso directo opcional de Windows ===
 pywin32>=312
-PyAutoGUI>=0.9.54
-pynput>=1.8.2
 
 # === Utilidades ===
 requests>=2.34.2
-rich>=15.0.0
-plyer>=2.1.0
-win10toast>=0.9
-dateparser>=1.4.1
 
 # === Testing ===
 pytest>=8.0.0

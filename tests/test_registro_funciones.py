@@ -14,7 +14,6 @@ from registro_funciones import (
     obtener_por_categoria,
     envoltorio_diferenciador,
     envoltorio_buscar_web,
-    envoltorio_respaldo,
 )
 
 
@@ -36,7 +35,7 @@ class TestCatalogo:
     def test_categorias_definidas(self):
         """Todas las categorías deben estar en COLORES_CATEGORIA"""
         categorias = obtener_por_categoria()
-        categorias_validas = {"Texto", "Busqueda", "Voz", "Multimedia", "Sistema", "Analisis"}
+        categorias_validas = {"Texto", "Busqueda", "Multimedia", "Analisis"}
         for cat in categorias:
             assert cat in categorias_validas, f"Categoría '{cat}' no está en las válidas"
 
@@ -86,22 +85,6 @@ class TestEnvoltorioBuscarWeb:
         resultado = envoltorio_buscar_web("bing|||noticias hoy")
         assert "noticias hoy" in resultado
         assert "bing" in resultado
-
-
-class TestEnvoltorioRespaldo:
-    """Pruebas para el envoltorio de respaldo"""
-
-    def test_sin_separador(self):
-        """Sin ||| debe devolver mensaje de error"""
-        resultado = envoltorio_respaldo("ruta_unica")
-        assert "Error" in resultado
-        assert "|||" in resultado
-
-    def test_con_separador_ruta_inexistente(self):
-        """Con ||| y ruta que no existe debe devolver mensaje de error"""
-        resultado = envoltorio_respaldo("C:\\inexistente|||C:\\otra")
-        assert "Error" in resultado
-        assert "no existe" in resultado
 
 
 class TestCatalogoConsistencia:

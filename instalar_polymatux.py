@@ -2,24 +2,24 @@
 """
 Instalador de Polymatux — Sócrates de Silicio
 ===============================================
-Detecta automáticamente las carpetas de Mnemosfera y biblioteca EPUB
-en Google Drive, configura el entorno virtual y deja todo listo para usar.
+Permite seleccionar la bóveda local de Obsidian, configura el entorno virtual
+y deja todo listo para usar.
 
 Uso:
     python instalar_polymatux.py
 
 Requisitos:
     - Python 3.10 o superior instalado
-    - Google Drive Desktop sincronizado con las cuentas:
-        * jorge3153047675@gmail.com  (Mnemosfera)
-        * kinetox.libros@gmail.com   (Biblioteca EPUB)
+    - Google Drive Desktop instalado si la bóveda se sincroniza con Drive
 """
 
 import os
 import sys
+import argparse
 import shutil
 import subprocess
-import glob
+import json
+import getpass
 
 # ─── Colores para la terminal ────────────────────────────────────────────────
 
@@ -99,86 +99,6 @@ def crear_entorno_virtual():
     return True
 
 
-# ─── Paso 2: Detectar carpetas de Drive ──────────────────────────────────────
-
-def _carpetas_drive_usuario():
-    """
-    Busca todas las carpetas 'Mi unidad (*)' en el perfil del usuario.
-    Retorna una lista de rutas absolutas.
-    """
-    usuario = os.environ.get("USERNAME", "")
-    rutas_candidatas = [
-        os.path.join("C:\\Users", usuario, "Mi unidad*"),
-        os.path.join("C:\\Users", usuario, "Google Drive*"),
-        os.path.join("C:\\Users", usuario, "Drive*"),
-    ]
-    encontradas = []
-    for patron in rutas_candidatas:
-        encontradas.extend(glob.glob(patron))
-    return encontradas
-
-
-def _buscar_boveda_obsidian(ruta_drive):
-    """
-    Busca recursivamente una carpeta que contenga '.obsidian/'
-    dentro de la ruta de Drive dada.
-    Retorna la ruta de la bóveda o None.
-    """
-    for raiz, dirs, _ in os.walk(ruta_drive):
-        if ".obsidian" in dirs:
-            return raiz
-        # No bajar más de 3 niveles para no tardar
-        if raiz.count(os.sep) - ruta_drive.count(os.sep) > 3:
-            dirs.clear()
-    return None
-
-
-def detectar_mnemosfera():
-    """
-    Detecta automáticamente la bóveda de Obsidian (Mnemosfera)
-    escaneando las carpetas de Google Drive.
-    Retorna la ruta de la bóveda o None.
-    """
-    info("Buscando bóveda de Obsidian (Mnemosfera) en Google Drive...")
-    drives = _carpetas_drive_usuario()
-
-    if not drives:
-        adv("No se encontraron carpetas de Google Drive.")
-        return None
-
-    for drive in drives:
-        if not os.path.isdir(drive):
-            continue
-        boveda = _buscar_boveda_obsidian(drive)
-        if boveda:
-            ok(f"Bóveda encontrada: {boveda}")
-            return boveda
-
-    return None
-
-
-def detectar_biblioteca_epub():
-    """
-    Busca la carpeta 'Biblioteca Calibre' dentro de las carpetas de Drive.
-    Retorna la ruta o None.
-    """
-    info("Buscando biblioteca EPUB (Biblioteca Calibre) en Google Drive...")
-    drives = _carpetas_drive_usuario()
-
-    for drive in drives:
-        if not os.path.isdir(drive):
-            continue
-        # Buscar 'Biblioteca Calibre' hasta 2 niveles de profundidad
-        for raiz, dirs, _ in os.walk(drive):
-            if "Biblioteca Calibre" in dirs:
-                ruta = os.path.join(raiz, "Biblioteca Calibre")
-                ok(f"Biblioteca EPUB encontrada: {ruta}")
-                return ruta
-            if raiz.count(os.sep) - drive.count(os.sep) > 2:
-                dirs.clear()
-    return None
-
-
 def seleccionar_carpeta(mensaje):
     """
     Abre un selector de carpeta con Tkinter.
@@ -200,9 +120,71 @@ def seleccionar_carpeta(mensaje):
         return ruta if ruta else None
 
 
+def validar_boveda_obsidian(boveda):
+    """Normaliza y valida una ruta de bóveda que contenga la carpeta .obsidian."""
+    if not boveda:
+        return None
+    boveda = os.path.abspath(os.path.expanduser(boveda.strip().strip('"')))
+    if os.path.isdir(os.path.join(boveda, ".obsidian")):
+        return boveda
+    return None
+
+
+def seleccionar_boveda_obsidian():
+    """Pide seleccionar la bóveda y valida que contenga la configuración de Obsidian."""
+    while True:
+        boveda = seleccionar_carpeta(
+            "Selecciona la carpeta raíz de tu bóveda de Obsidian (la que contiene .obsidian)"
+        )
+        if not boveda:
+            return None
+        boveda_validada = validar_boveda_obsidian(boveda)
+        if boveda_validada:
+            ok(f"Bóveda de Obsidian seleccionada: {boveda_validada}")
+            return boveda_validada
+        adv("Esa carpeta no contiene .obsidian. Selecciona la carpeta raíz de la bóveda.")
+
+
+def preparar_carpetas_destino(boveda):
+    """Muestra y, si se acepta, crea las carpetas de artículos y transcripciones."""
+    carpetas = [
+        os.path.join(boveda, "Oráculo Polymatux", "Transcripciones-YouTube"),
+        os.path.join(boveda, "Oráculo Polymatux", "Articulos-Web"),
+    ]
+    faltantes = [ruta for ruta in carpetas if not os.path.isdir(ruta)]
+
+    info("Notas de YouTube → " + carpetas[0])
+    info("Notas de artículos → " + carpetas[1])
+
+    if faltantes and preguntar_si_no("¿Crear las carpetas de destino que faltan?", por_defecto="s"):
+        for carpeta in faltantes:
+            os.makedirs(carpeta, exist_ok=True)
+            ok(f"Carpeta preparada: {carpeta}")
+
+
+def leer_clave_api_existente(ruta_config):
+    """Recupera sin mostrar la clave local para conservarla al cambiar la bóveda."""
+    if not os.path.isfile(ruta_config):
+        return None
+
+    with open(ruta_config, "r", encoding="utf-8") as archivo:
+        for linea in archivo:
+            if linea.lstrip().startswith("deepseek_key:"):
+                valor = linea.split(":", 1)[1].strip()
+                try:
+                    if valor.startswith('"'):
+                        valor = json.loads(valor)
+                    elif valor.startswith("'") and valor.endswith("'"):
+                        valor = valor[1:-1]
+                except (json.JSONDecodeError, TypeError):
+                    return None
+                return valor if valor and valor != "TU_CLAVE_AQUI" else None
+    return None
+
+
 # ─── Paso 3: Configurar config.yaml ──────────────────────────────────────────
 
-def generar_config(boveda, ruta_epub):
+def generar_config(boveda):
     """
     Genera el archivo config/config.yaml con las rutas detectadas.
     Retorna True si se generó correctamente.
@@ -213,13 +195,12 @@ def generar_config(boveda, ruta_epub):
     # Si ya existe, preguntar si sobrescribir
     if os.path.exists(ruta_config):
         if not preguntar_si_no("¿Ya existe config/config.yaml. ¿Sobrescribirlo?"):
-            ok("Se mantiene el config.yaml existente.")
-            return True
+            adv("No se actualizó la configuración; la bóveda seleccionada no quedaría aplicada.")
+            return False
 
     # Rutas derivadas de la bóveda
     carpeta_transcripciones = os.path.join(boveda, "Oráculo Polymatux", "Transcripciones-YouTube")
     carpeta_articulos = os.path.join(boveda, "Oráculo Polymatux", "Articulos-Web")
-    carpeta_minutas = os.path.join(os.getcwd(), "minutas_generadas")
 
     # Leer el ejemplo como plantilla
     if os.path.exists(ruta_ejemplo):
@@ -234,25 +215,18 @@ dispositivo:
   modo_operacion: "hibrido"
 
 rutas:
-  boveda_obsidian: "{BOVEDA}"
-  carpeta_transcripciones: "{TRANSCRIPCIONES}"
-  carpeta_articulos: "{ARTICULOS}"
-  carpeta_biblioteca_epub: "{EPUB}"
-  carpeta_minutas: "{MINUTAS}"
+  boveda_obsidian: "RUTA_A_TU_BOVEDA"
+  carpeta_transcripciones: "RUTA_A_TRANSCRIPCIONES"
+  carpeta_articulos: "RUTA_A_ARTICULOS"
 
 motores:
-  voz: "piper"
   intencion: "hibrido"
 
 musica:
   fuente_default: "musicbee"
 
-marca_agua:
-  texto: "Creado con Polymatux, Socrates de Silicio"
-  posicion: "pie_pagina"
-
 apis:
-  deepseek_key: "{API_KEY}"
+  deepseek_key: "TU_CLAVE_AQUI"
 
 ollama:
   url: "http://localhost:11434/v1"
@@ -260,19 +234,29 @@ ollama:
   modelo_preciso: "qwen2.5:3b"
 """
 
-    # Pedir API key
+    # Conservar la clave local cuando ya existe; nunca mostrarla ni escribirla en Git.
+    clave_existente = leer_clave_api_existente(ruta_config)
     print()
-    adv("Necesitas tu API key de DeepSeek para usar las funciones de IA.")
-    api_key = input("Pega tu API key de DeepSeek (o presiona Enter para dejarlo vacío y editarlo después): ").strip()
+    if clave_existente and not preguntar_si_no(
+        "¿Quieres cambiar la API key de DeepSeek que ya está guardada?", por_defecto="n"
+    ):
+        api_key = clave_existente
+    else:
+        adv("Necesitas una API key de DeepSeek para usar las funciones de IA.")
+        api_key = getpass.getpass(
+            "Pega tu API key (no se mostrará; Enter para configurarla después): "
+        ).strip()
 
-    # Rellenar plantilla
-    config_contenido = plantilla.format(
-        BOVEDA=boveda,
-        TRANSCRIPCIONES=carpeta_transcripciones,
-        ARTICULOS=carpeta_articulos,
-        EPUB=ruta_epub or "RUTA_A_BIBLIOTECA",
-        MINUTAS=carpeta_minutas,
-        API_KEY=api_key or "TU_CLAVE_AQUI"
+    # Reemplazar marcadores por rutas JSON válidas también para YAML,
+    # con escape correcto de las barras invertidas de Windows.
+    config_contenido = plantilla.replace(
+        '"RUTA_A_TU_BOVEDA"', json.dumps(boveda)
+    ).replace(
+        '"RUTA_A_TRANSCRIPCIONES"', json.dumps(carpeta_transcripciones)
+    ).replace(
+        '"RUTA_A_ARTICULOS"', json.dumps(carpeta_articulos)
+    ).replace(
+        '"TU_CLAVE_AQUI"', json.dumps(api_key or "TU_CLAVE_AQUI")
     )
 
     # Escribir archivo
@@ -286,23 +270,7 @@ ollama:
     return True
 
 
-# ─── Paso 4: Crear carpetas locales ──────────────────────────────────────────
-
-def crear_carpetas_locales():
-    """Crea las carpetas locales necesarias que no están en Drive."""
-    carpetas = [
-        os.path.join(os.getcwd(), "minutas_generadas"),
-        os.path.join(os.getcwd(), "capturas_polymatux"),
-    ]
-    for carpeta in carpetas:
-        if not os.path.exists(carpeta):
-            os.makedirs(carpeta)
-            ok(f"Carpeta creada: {carpeta}")
-        else:
-            ok(f"Carpeta ya existe: {carpeta}")
-
-
-# ─── Paso 5: Instalar acceso directo ─────────────────────────────────────────
+# ─── Instalar acceso directo ──────────────────────────────────────────────────
 
 def instalar_acceso_directo():
     """Ejecuta el script de instalación de acceso directo si existe."""
@@ -323,29 +291,38 @@ def instalar_acceso_directo():
             adv(f"No se pudo instalar el acceso directo:\n{resultado.stderr}")
 
 
-# ─── Paso 6: Verificar rutas ─────────────────────────────────────────────────
+# ─── Verificar rutas ─────────────────────────────────────────────────────────
 
-def verificar_rutas(boveda, ruta_epub):
+def verificar_rutas(boveda):
     """Verifica que las rutas importantes existan."""
     print()
     info("Verificando rutas...")
 
-    if boveda and os.path.exists(boveda):
+    if boveda and os.path.isdir(os.path.join(boveda, ".obsidian")):
         ok(f"✓ Bóveda Obsidian: {boveda}")
     else:
-        adv(f"✗ Bóveda Obsidian no encontrada: {boveda}")
+        adv(f"✗ No se encontró una bóveda de Obsidian válida: {boveda}")
 
-    if ruta_epub and os.path.exists(ruta_epub):
-        ok(f"✓ Biblioteca EPUB: {ruta_epub}")
-    elif ruta_epub:
-        adv(f"✗ Biblioteca EPUB no encontrada: {ruta_epub}")
-    else:
-        adv("✗ Biblioteca EPUB no configurada")
-
+    for nombre, relativa in (
+        ("Transcripciones de YouTube", os.path.join("Oráculo Polymatux", "Transcripciones-YouTube")),
+        ("Artículos web", os.path.join("Oráculo Polymatux", "Articulos-Web")),
+    ):
+        ruta = os.path.join(boveda, relativa) if boveda else ""
+        if ruta and os.path.isdir(ruta):
+            ok(f"✓ {nombre}: {ruta}")
+        else:
+            adv(f"✗ Carpeta no disponible para {nombre}: {ruta}")
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
 
 def main():
+    parser = argparse.ArgumentParser(description="Instala Polymatux y configura una bóveda Obsidian.")
+    parser.add_argument(
+        "--vault",
+        help="Ruta de la bóveda Obsidian (opcional; si se omite, se abre el selector gráfico).",
+    )
+    args = parser.parse_args()
+
     print()
     print(f"{NEGRITA}{'='*60}{RESET}")
     print(f"{NEGRITA}   🧠 Polymatux — Instalador automático{RESET}")
@@ -353,53 +330,42 @@ def main():
     print()
 
     # 1. Entorno virtual
-    print(f"{NEGRITA}▶ Paso 1/6: Entorno virtual y dependencias{RESET}")
+    print(f"{NEGRITA}▶ Paso 1/4: Entorno virtual y dependencias{RESET}")
     if not crear_entorno_virtual():
         error("No se pudo completar la instalación. Revisa los errores.")
         sys.exit(1)
     print()
 
-    # 2. Detectar Mnemosfera
-    print(f"{NEGRITA}▶ Paso 2/6: Detectar Mnemosfera (bóveda Obsidian){RESET}")
-    boveda = detectar_mnemosfera()
-    if not boveda:
-        adv("No se detectó automáticamente.")
-        boveda = seleccionar_carpeta("Selecciona la carpeta de tu bóveda Obsidian (Mnemosfera)")
-        if not boveda:
-            error("No se seleccionó ninguna bóveda. La instalación no puede continuar.")
-            sys.exit(1)
-    print()
-
-    # 3. Detectar biblioteca EPUB
-    print(f"{NEGRITA}▶ Paso 3/6: Detectar biblioteca EPUB{RESET}")
-    ruta_epub = detectar_biblioteca_epub()
-    if not ruta_epub:
-        adv("No se detectó automáticamente.")
-        if preguntar_si_no("¿Quieres seleccionar la carpeta de biblioteca EPUB manualmente?"):
-            ruta_epub = seleccionar_carpeta("Selecciona la carpeta 'Biblioteca Calibre'")
-    if ruta_epub:
-        ok(f"Biblioteca EPUB: {ruta_epub}")
+    # 2. Seleccionar y validar la bóveda
+    print(f"{NEGRITA}▶ Paso 2/4: Conectar bóveda de Obsidian{RESET}")
+    if args.vault:
+        boveda = validar_boveda_obsidian(args.vault)
+        if boveda:
+            ok(f"Bóveda de Obsidian seleccionada: {boveda}")
+        else:
+            error("La ruta indicada no existe o no contiene una carpeta .obsidian.")
     else:
-        adv("Biblioteca EPUB no configurada. Puedes editarla después en config.yaml.")
+        boveda = seleccionar_boveda_obsidian()
+    if not boveda:
+        error("No se seleccionó ninguna bóveda. La instalación no puede continuar.")
+        sys.exit(1)
+    preparar_carpetas_destino(boveda)
     print()
 
-    # 4. Generar config.yaml
-    print(f"{NEGRITA}▶ Paso 4/6: Generar configuración{RESET}")
-    generar_config(boveda, ruta_epub)
+    # 3. Generar config.yaml
+    print(f"{NEGRITA}▶ Paso 3/4: Generar configuración{RESET}")
+    if not generar_config(boveda):
+        error("La configuración no se actualizó. Vuelve a iniciar el instalador cuando quieras aplicarla.")
+        sys.exit(1)
     print()
 
-    # 5. Crear carpetas locales
-    print(f"{NEGRITA}▶ Paso 5/6: Crear carpetas locales{RESET}")
-    crear_carpetas_locales()
-    print()
-
-    # 6. Acceso directo
-    print(f"{NEGRITA}▶ Paso 6/6: Acceso directo{RESET}")
+    # 4. Acceso directo
+    print(f"{NEGRITA}▶ Paso 4/4: Acceso directo{RESET}")
     instalar_acceso_directo()
     print()
 
     # Verificación final
-    verificar_rutas(boveda, ruta_epub)
+    verificar_rutas(boveda)
     print()
 
     # Resumen final

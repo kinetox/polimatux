@@ -11,14 +11,7 @@ def analizar_funciones():
     sys.path.append("funciones")
     
     # Lista de funciones que NO necesitan entrada (las que son automáticas)
-    funciones_automaticas = [
-        'gestion_energia',
-        'portapapeles',
-        'captura_pantalla',
-        'escuchar',
-        'verificar_microfono',
-        'hablar'
-    ]
+    funciones_automaticas = []
     
     # Lista de funciones que SÍ necesitan entrada
     funciones_con_entrada = {
@@ -30,16 +23,8 @@ def analizar_funciones():
         'buscar_web': ('buscar', '🔍 Ingresa tu búsqueda:'),
         'interlocutor_socratico': ('interlocutor', '💬 ¿Qué quieres preguntar?'),
         'consultar_mnemosfera': ('consultar', '🧠 Ingresa tu consulta:'),
-        'busqueda_semantica': ('buscar_semantico', '🔎 Ingresa tu búsqueda semántica:'),
-        'extraer_texto_imagen': ('extraer', '🖼️ Ingresa la ruta de la imagen:'),
-        'minuta_reunion': ('generar_minuta', '📋 Pega la transcripción de la reunión:'),
-        'leer_en_voz': ('leer', '📖 Ingresa el texto a leer:'),
-        'dictado_directo': ('dictar', '🎤 Comienza a dictar...'),
         'reproducir_musica': ('reproducir', '🎵 Ingresa el nombre de la canción:'),
-        'biblioteca_epub': ('gestionar_epub', '📚 Ruta del archivo EPUB:'),
         'transcribir_youtube': ('transcribir', '🎬 Ingresa la URL de YouTube:'),
-        'respaldo': ('respaldar', '💾 Ruta a respaldar:'),
-        'nota_de_voz': ('nota_voz', '🎙️ Graba nota de voz...'),
     }
     
     print("""

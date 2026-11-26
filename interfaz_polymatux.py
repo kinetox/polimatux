@@ -6,7 +6,6 @@ Interfaz moderna tipo ChatGPT/Claude
 import sys
 import io
 import contextlib
-import time
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
     QListWidget, QTextEdit, QPushButton, QLabel, QDialog, QFrame,
@@ -33,24 +32,19 @@ EXITO = "#10b981"
 ERROR = "#ef4444"
 ADVERTENCIA = "#f59e0b"
 AZUL = "#3b82f6"
-ROSA = "#ec4899"
 CIAN = "#06b6d4"
 
 COLORES_CATEGORIA = {
     "Texto": EXITO,
     "Busqueda": AZUL,
-    "Voz": ACENTO,
     "Multimedia": ADVERTENCIA,
-    "Sistema": ROSA,
     "Analisis": CIAN,
 }
 
 ICONOS_CATEGORIA = {
     "Texto": "✍",
     "Busqueda": "🔍",
-    "Voz": "🎧",
     "Multimedia": "🖼",
-    "Sistema": "⚙",
     "Analisis": "🧠",
 }
 
@@ -228,28 +222,6 @@ class DialogoEntrada(QDialog):
         """)
         boton_pegar.clicked.connect(self.pegar_texto)
 
-        # Botón Micrófono (entrada por voz)
-        boton_voz = QPushButton("🎤 Voz")
-        boton_voz.setCursor(Qt.CursorShape.PointingHandCursor)
-        boton_voz.setFixedHeight(40)
-        boton_voz.setStyleSheet(f"""
-            QPushButton {{
-                background-color: transparent;
-                color: {TEXTO_SECUNDARIO};
-                border: 1px solid {BORDE};
-                border-radius: 8px;
-                padding: 0 18px;
-                font-size: 12px;
-                font-weight: 600;
-            }}
-            QPushButton:hover {{
-                color: {ACENTO};
-                border-color: {ACENTO}40;
-                background-color: {ACENTO_CLARO};
-            }}
-        """)
-        boton_voz.clicked.connect(self.dictar_por_voz)
-
         boton_cancelar = QPushButton("Cancelar")
         boton_cancelar.setCursor(Qt.CursorShape.PointingHandCursor)
         boton_cancelar.setFixedHeight(40)
@@ -291,7 +263,6 @@ class DialogoEntrada(QDialog):
         boton_aceptar.clicked.connect(self.aceptar)
 
         fila_botones.addWidget(boton_pegar)
-        fila_botones.addWidget(boton_voz)
         fila_botones.addStretch()
         fila_botones.addWidget(boton_cancelar)
         fila_botones.addWidget(boton_aceptar)
@@ -304,11 +275,6 @@ class DialogoEntrada(QDialog):
 
     def aceptar(self):
         texto = self.campo_texto.toPlainText().strip()
-        # Detectar texto residual del dictado por voz
-        if "grabando" in texto.lower() or ("habla" in texto.lower() and "texto aparecerá" in texto.lower()):
-            self.campo_texto.clear()
-            self.campo_texto.setPlaceholderText("El dictado no se completó. Escribe el texto manualmente.")
-            return  # No cerrar el diálogo
         self.texto_resultado = texto
         self.accept()
 
@@ -319,136 +285,6 @@ class DialogoEntrada(QDialog):
             texto = pyperclip.paste()
             if texto:
                 self.campo_texto.insertPlainText(texto)
-        except:
-            pass
-
-    def dictar_por_voz(self):
-        """Abre dictado por voz en terminal separada"""
-        import subprocess, os, sys as _sys, tempfile, json
-        from PyQt6.QtCore import QTimer
-
-        # Limpiar archivos de resultado/error anteriores
-        temp_dir = tempfile.gettempdir()
-        ruta_json = os.path.join(temp_dir, "polymatux_dictado_resultado.json")
-        ruta_error = os.path.join(temp_dir, "polymatux_dictado_error.json")
-        for f in [ruta_json, ruta_error]:
-            if os.path.exists(f):
-                os.remove(f)
-
-        self._inicio_dictado = time.time()
-        self._ruta_json = ruta_json
-        self._ruta_error = ruta_error
-
-        # Ejecutar _dictado_runner.py en terminal separada
-        ruta_dictado = os.path.join(os.path.dirname(__file__) or ".", "_dictado_runner.py")
-        if not os.path.exists(ruta_dictado):
-            ruta_dictado = os.path.join(os.getcwd(), "_dictado_runner.py")
-        
-        # Usar subprocess con shell=True (funcionó en pruebas)
-        cmd = f'start "Dictado Polymatux" "{_sys.executable}" "{ruta_dictado}"'
-        subprocess.Popen(cmd, shell=True)
-
-        self.campo_texto.clear()
-        self.campo_texto.setPlaceholderText("🎤 Abriendo dictado por voz...")
-        self.campo_texto.setStyleSheet(f"""
-            QTextEdit {{
-                background-color: {FONDO};
-                color: {ADVERTENCIA};
-                border: 2px solid {ADVERTENCIA};
-                border-radius: 10px;
-                padding: 12px;
-                font-size: 13px;
-                font-weight: bold;
-            }}
-        """)
-
-        # Timer que revisa cada 1s si ya está el resultado
-        self.timer_dictado = QTimer()
-        self.timer_dictado.timeout.connect(self._revisar_dictado)
-        self.timer_dictado.start(1000)
-
-    def _revisar_dictado(self):
-        """Revisa si ya terminó el dictado, pega el resultado y auto-ejecuta"""
-        import json, os
-        import time as _time
-
-        # Timeout de 120 segundos
-        if hasattr(self, '_inicio_dictado') and _time.time() - self._inicio_dictado > 120:
-            self.campo_texto.setStyleSheet(f"""
-                QTextEdit {{
-                    background-color: {FONDO};
-                    color: {ERROR};
-                    border: 2px solid {ERROR};
-                    border-radius: 10px;
-                    padding: 12px;
-                    font-size: 13px;
-                    font-weight: bold;
-                }}
-            """)
-            self.campo_texto.clear()
-            self.campo_texto.setPlaceholderText("❌ Tiempo de espera agotado (2 min).")
-            if hasattr(self, 'timer_dictado'):
-                self.timer_dictado.stop()
-            return
-
-        ruta_json = getattr(self, '_ruta_json', None)
-        ruta_error = getattr(self, '_ruta_error', None)
-        if not ruta_json or not ruta_error:
-            return
-
-        # Revisar si hay error
-        if os.path.exists(ruta_error):
-            try:
-                with open(ruta_error, "r", encoding="utf-8") as f:
-                    datos_error = json.load(f)
-                msg = datos_error.get("error", "Error desconocido")
-                self.campo_texto.setStyleSheet(f"""
-                    QTextEdit {{
-                        background-color: {FONDO};
-                        color: {ERROR};
-                        border: 2px solid {ERROR};
-                        border-radius: 10px;
-                        padding: 12px;
-                        font-size: 13px;
-                        font-weight: bold;
-                    }}
-                """)
-                self.campo_texto.clear()
-                self.campo_texto.setPlaceholderText(f"❌ {msg[:100]}...")
-                os.remove(ruta_error)
-                if hasattr(self, 'timer_dictado'):
-                    self.timer_dictado.stop()
-            except:
-                pass
-            return
-
-        # Revisar si hay resultado
-        if not os.path.exists(ruta_json):
-            return
-        try:
-            with open(ruta_json, "r", encoding="utf-8") as f:
-                datos = json.load(f)
-            texto = datos.get("texto", "")
-            if texto:
-                self.campo_texto.setStyleSheet(f"""
-                    QTextEdit {{
-                        background-color: {FONDO};
-                        color: {EXITO};
-                        border: 2px solid {EXITO};
-                        border-radius: 10px;
-                        padding: 12px;
-                        font-size: 13px;
-                        font-weight: bold;
-                    }}
-                """)
-                self.campo_texto.clear()
-                self.campo_texto.setPlaceholderText(f"✅ Dictado: \"{texto}\"")
-                self.campo_texto.insertPlainText(texto)
-                self.texto_resultado = texto
-                self.accept()
-            os.remove(ruta_json)
-            if hasattr(self, 'timer_dictado'):
-                self.timer_dictado.stop()
         except:
             pass
 
@@ -900,7 +736,7 @@ class VentanaPolymatux(QWidget):
 
         self.lista_funciones.clear()
         categorias = obtener_por_categoria()
-        orden = ["Texto", "Busqueda", "Voz", "Multimedia", "Sistema", "Analisis"]
+        orden = ["Texto", "Busqueda", "Multimedia", "Analisis"]
 
         for cat in orden:
             if cat in categorias:
@@ -943,7 +779,7 @@ class VentanaPolymatux(QWidget):
             return
 
         categorias = obtener_por_categoria()
-        orden = ["Texto", "Busqueda", "Voz", "Multimedia", "Sistema", "Analisis"]
+        orden = ["Texto", "Busqueda", "Multimedia", "Analisis"]
 
         for cat in orden:
             if cat in categorias:
@@ -1047,22 +883,6 @@ class VentanaPolymatux(QWidget):
         else:
             self.hilo = HiloEjecutor(info["funcion"])
 
-        self.area_resultados.append("Procesando...")
-        self.hilo.resultado_listo.connect(self.mostrar_resultado)
-        self.hilo.start()
-
-    def ejecutar_por_voz(self, nombre_funcion, texto_dictado):
-        """Ejecuta una función directamente con el texto del dictado por voz"""
-        from registro_funciones import CATALOGO
-        info = CATALOGO.get(nombre_funcion)
-        if not info:
-            return
-
-        self.area_resultados.append("")
-        self.area_resultados.append(f"── {nombre_funcion} (por voz) ──")
-        self.area_resultados.append("")
-
-        self.hilo = HiloEjecutor(info["funcion"], texto_dictado)
         self.area_resultados.append("Procesando...")
         self.hilo.resultado_listo.connect(self.mostrar_resultado)
         self.hilo.start()
