@@ -28,7 +28,7 @@ INSTRUCCIONES_FILOSOFICAS = """Escribe en español con una voz ensayística, cla
 
 No entregues un resumen escolar ni una transcripción apenas corregida. Reconstruye el movimiento del pensamiento: qué pregunta lo impulsa, qué afirmación defiende, cómo avanza y dónde encuentra sus límites. Ilumina las ideas sin fingir certezas.
 
-No añadas una sección de aplicaciones prácticas. No uses frases de plantilla como «el contenido aborda», «en conclusión», «como modelo de IA» o «posibles aplicaciones». No inventes datos, citas, intenciones ni relaciones con autores. Las resonancias con otros pensadores deben ser pertinentes, explicadas y presentadas como lectura interpretativa, no como influencia demostrada.
+No añadas una sección de aplicaciones prácticas. No uses frases de plantilla como «el contenido aborda», «en conclusión», «como modelo de IA» o «posibles aplicaciones». No inventes datos, citas, intenciones ni relaciones con autores. Cuando el tema lo permita, enlaza explícitamente la reflexión con al menos un pensador o una obra de la tradición; nombra la persona u obra y explica con precisión qué ilumina esa cercanía y dónde se separan las ideas. Preséntalo como lectura interpretativa, nunca como influencia demostrada. No fuerces nombres cuando no exista una resonancia sólida.
 
 Devuelve únicamente los campos indicados, cada etiqueta en una línea propia y en el orden pedido. En RECORRIDO, CONCEPTOS, RESONANCIAS, TENSIONES y PREGUNTAS usa viñetas de Markdown; cada viñeta debe contener una idea desarrollada, no una palabra suelta. En IDEAS_CLAVE y ENTIDADES separa los elementos con comas. Mantén TEXTO_DESTILADO entre 800 y 1200 palabras para YouTube, o entre 500 y 900 para artículos; elimina reiteraciones y conserva los argumentos, matices y ejemplos imprescindibles."""
 
@@ -66,7 +66,7 @@ def lista_de_valores(valor):
     else:
         elementos = re.split(r"[,;]", valor)
 
-    return [elemento for elemento in elementos if elemento]
+    return [elemento.strip().strip('"\'') for elemento in elementos if elemento.strip()]
 
 
 def limitar_palabras(texto, maximo):
