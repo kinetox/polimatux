@@ -134,6 +134,15 @@ def _conceptos_con_vinculos(valor):
     return "\n".join(resultado) or "_Sin desarrollar en la fuente._"
 
 
+def _enlaces(valores):
+    if not valores:
+        return "_Ninguna identificada._"
+    return ", ".join(
+        valor if valor.startswith("[[") else f"[[{valor}]]"
+        for valor in valores
+    )
+
+
 def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
     """Crea una nota filosóficamente estructurada, con metadatos YAML y nombre único."""
     campos = parsear_campos(respuesta)
@@ -159,6 +168,7 @@ def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
         "source_url": fuente,
         "created": date.today().isoformat(),
         "tags": list(dict.fromkeys(tag for tag in tags if tag)),
+        "keywords": ideas,
         "concepts": conceptos or ideas,
         "entities": entidades,
     }
@@ -180,6 +190,14 @@ def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
 ## Síntesis
 
 {campos['SINTESIS'] or '_La fuente no ofreció una síntesis diferenciada._'}
+
+## Palabras clave
+
+{_enlaces(ideas)}
+
+## Entidades y obras
+
+{_enlaces(entidades)}
 
 ## Recorrido del pensamiento
 
