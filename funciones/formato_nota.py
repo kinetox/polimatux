@@ -191,14 +191,6 @@ def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
 
 {campos['SINTESIS'] or '_La fuente no ofreció una síntesis diferenciada._'}
 
-## Palabras clave
-
-{_enlaces(ideas)}
-
-## Entidades y obras
-
-{_enlaces(entidades)}
-
 ## Recorrido del pensamiento
 
 {_texto_con_viñetas(campos['RECORRIDO'])}
@@ -223,9 +215,11 @@ def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
 
 {texto_destilado}
 
-## Fuente
+---
 
-{f'[{fuente}]({fuente})' if fuente.startswith(('http://', 'https://')) else fuente}
+**URL:** {fuente}
+**Ideas clave:** {_enlaces(ideas)}
+**Entidades:** {_enlaces(entidades)}
 """
 
     nombre_limpio = re.sub(r'[<>:"/\\|?*]', "", titulo).strip(" .")[:90]
