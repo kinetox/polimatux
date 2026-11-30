@@ -1,49 +1,10 @@
-# ═══════════════════════════════════════════════════════════════
-# Configuración de Polymatux — Sócrates de Silicio
-# ═══════════════════════════════════════════════════════════════
-#
-# La bóveda puede estar en cualquier carpeta local sincronizada por Google Drive.
-#
-# Las rutas se configuran automáticamente con el instalador:
-#   python instalar_polymatux.py
-#
-# ═══════════════════════════════════════════════════════════════
-
-dispositivo:
-  nombre: "laptop-principal"
-  modo_operacion: "hibrido"        # "hibrido", "local" (solo Ollama) o "nube" (solo DeepSeek)
+# Configuración local generada por instalar_polymatux.py.
+# Cada laptop apunta a su propia ruta sincronizada de Mnemosfera.
 
 rutas:
-  # ─── Bóveda de Obsidian (Mnemosfera) ────────────────────────
-  # Ruta completa a la carpeta que contiene .obsidian/
-  # Selecciona la carpeta de la bóveda que contiene .obsidian/
   boveda_obsidian: "RUTA_A_TU_BOVEDA"
-
-  # ─── Transcripciones de YouTube ─────────────────────────────
-  # Subcarpeta dentro de la bóveda donde se guardan las transcripciones
   carpeta_transcripciones: "RUTA_A_TRANSCRIPCIONES"
-
-  # ─── Artículos destilados ───────────────────────────────────
-  # Subcarpeta dentro de la bóveda donde se guardan los artículos procesados
   carpeta_articulos: "RUTA_A_ARTICULOS"
 
-
-motores:
-  intencion: "hibrido"             # "hibrido", "local" o "nube"
-
-musica:
-  fuente_default: "musicbee"       # Reproductor por defecto
-
 apis:
-  # ─── DeepSeek API ───────────────────────────────────────────
-  # Obtén tu API key en: https://platform.deepseek.com/api_keys
   deepseek_key: "TU_CLAVE_AQUI"
-
-# ─── Ollama (modelos locales) ─────────────────────────────────
-# Si tienes Ollama instalado, las tareas básicas usarán modelos locales
-# en lugar de DeepSeek. No requiere configuración adicional.
-# Descarga Ollama en: https://ollama.com
-ollama:
-  url: "http://localhost:11434/v1"
-  modelo_rapido: "qwen2.5:3b"     # Para corregir, resumir
-  modelo_preciso: "qwen2.5:3b"    # Para traducir, expandir, comparar

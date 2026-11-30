@@ -35,17 +35,11 @@ AZUL = "#3b82f6"
 CIAN = "#06b6d4"
 
 COLORES_CATEGORIA = {
-    "Texto": EXITO,
-    "Busqueda": AZUL,
-    "Multimedia": ADVERTENCIA,
-    "Analisis": CIAN,
+    "Obsidian": ACENTO,
 }
 
 ICONOS_CATEGORIA = {
-    "Texto": "✍",
-    "Busqueda": "🔍",
-    "Multimedia": "🖼",
-    "Analisis": "🧠",
+    "Obsidian": "◈",
 }
 
 
@@ -736,7 +730,7 @@ class VentanaPolymatux(QWidget):
 
         self.lista_funciones.clear()
         categorias = obtener_por_categoria()
-        orden = ["Texto", "Busqueda", "Multimedia", "Analisis"]
+        orden = ["Obsidian"]
 
         for cat in orden:
             if cat in categorias:
@@ -779,7 +773,7 @@ class VentanaPolymatux(QWidget):
             return
 
         categorias = obtener_por_categoria()
-        orden = ["Texto", "Busqueda", "Multimedia", "Analisis"]
+        orden = ["Obsidian"]
 
         for cat in orden:
             if cat in categorias:

@@ -210,28 +210,13 @@ def generar_config(boveda):
         plantilla = """# Configuración de Polymatux
 # Generado automáticamente por el instalador
 
-dispositivo:
-  nombre: "laptop-principal"
-  modo_operacion: "hibrido"
-
 rutas:
   boveda_obsidian: "RUTA_A_TU_BOVEDA"
   carpeta_transcripciones: "RUTA_A_TRANSCRIPCIONES"
   carpeta_articulos: "RUTA_A_ARTICULOS"
 
-motores:
-  intencion: "hibrido"
-
-musica:
-  fuente_default: "musicbee"
-
 apis:
   deepseek_key: "TU_CLAVE_AQUI"
-
-ollama:
-  url: "http://localhost:11434/v1"
-  modelo_rapido: "qwen2.5:3b"
-  modelo_preciso: "qwen2.5:3b"
 """
 
     # Conservar la clave local cuando ya existe; nunca mostrarla ni escribirla en Git.

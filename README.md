@@ -1,122 +1,59 @@
-# 🧠 Polymatux — Sócrates de Silicio
+# Polymatux — Sócrates de Silicio
 
-Asistente personal inteligente con interfaz gráfica, diseñado para integrarse con **Obsidian (Mnemosfera)**, Google Drive y múltiples herramientas de productividad.
+Polymatux convierte artículos web y videos de YouTube en notas de conocimiento para Obsidian. También permite encontrar notas de Mnemosfera por nombre de archivo.
 
-## ✨ Funcionalidades principales
+## Funciones
 
-| Categoría | Funciones |
-|-----------|-----------|
-| **Texto** | Corrección, traducción, resumen, expansión de ideas, destilado de artículos |
-| **Búsqueda** | Web (Google/YouTube), búsqueda de notas por nombre en Mnemosfera |
-| **Multimedia** | Reproducción de música, transcripción de YouTube |
-| **Análisis** | Comparación de textos, interlocutor socrático |
+- **Destilar artículo web:** copia el texto del artículo, abre la función y pega su URL. Polymatux procesa el texto copiado y guarda una nota en la bóveda.
+- **Transcribir video de YouTube:** pega la URL; Polymatux obtiene los subtítulos disponibles, crea una nota y la guarda en la bóveda.
+- **Consultar Mnemosfera por nombre:** busca notas de Obsidian cuyo nombre contenga el término indicado. No realiza búsqueda semántica.
 
-## 📋 Requisitos
+Las notas siguen una estructura filosófica común, incluyen metadatos YAML y conservan URL, ideas clave y entidades al final. Los nombres únicos previenen sobrescribir notas ya existentes.
 
-- **Python 3.10** o superior
-- **Google Drive Desktop** sincronizando la carpeta local de tu bóveda Obsidian
-- **DeepSeek API key** (para funciones de IA)
-- **Ollama** (opcional) — para usar modelos locales en lugar de DeepSeek
+## Requisitos
 
-## 🚀 Instalación rápida
+- Windows 10 o 11
+- Python 3.10 o superior
+- Obsidian con la bóveda disponible localmente
+- Google Drive para escritorio, si la bóveda se sincroniza con Drive
+- Clave API de DeepSeek para crear y destilar notas
 
-```bash
-# 1. Clonar el repositorio
-git clone https://github.com/kinetox/polimatux.git
-cd polimatux
+## Instalación
 
-# 2. Ejecutar el instalador automático
-python instalar_polymatux.py
+1. Clona este repositorio desde GitHub.
+2. Abre PowerShell en la carpeta del proyecto.
+3. Ejecuta:
+
+   ```powershell
+   python instalar_polymatux.py
+   ```
+
+4. En el selector, elige la raíz de Mnemosfera: la carpeta que contiene `.obsidian`.
+5. El instalador prepara las carpetas de salida bajo `Oráculo Polymatux` y crea `config/config.yaml` local.
+6. Añade tu clave de DeepSeek cuando el instalador la solicite. La clave se guarda únicamente en la configuración local, excluida de Git.
+
+Para iniciar Polymatux manualmente desde la carpeta del proyecto:
+
+```powershell
+venv\Scripts\python.exe interfaz_polymatux.py
 ```
 
-El instalador hará todo automáticamente:
+El instalador también puede crear un acceso directo en el escritorio.
 
-1. ✅ Crear el entorno virtual e instalar dependencias
-2. ✅ Elegir y validar la carpeta local de tu bóveda de Obsidian
-3. ✅ Mostrar las carpetas de destino y generar la configuración local
-4. ✅ Instalar acceso directo en el escritorio (opcional)
+## Carpetas de salida
 
-## 🔧 Instalación manual
+Dentro de la bóveda seleccionada, Polymatux usa:
 
-Si prefieres hacerlo paso a paso:
-
-```bash
-# 1. Crear entorno virtual
-python -m venv venv
-
-# 2. Activar el entorno
-# En Windows:
-venv\Scripts\activate
-# En Linux/Mac:
-source venv/bin/activate
-
-# 3. Instalar dependencias
-pip install -r requirements.txt
-
-# 4. Configurar rutas y API key
-cp config\config.yaml.example config\config.yaml
-# Edita config/config.yaml con tus rutas y API key
-
-# 5. Iniciar Polymatux
-python interfaz_polymatux.py
+```text
+Oráculo Polymatux/
+├── Transcripciones-YouTube/
+└── Articulos-Web/
 ```
 
-La configuración (`config/config.yaml`) se crea en cada laptop y no se comparte
-por GitHub: cada equipo puede tener una ruta local de Google Drive distinta. La
-clave de DeepSeek tampoco debe subirse al repositorio. En las demás laptops,
-clona el repositorio, ejecuta el instalador y selecciona allí la bóveda ya
-sincronizada por Google Drive. Las notas sí se sincronizan dentro de la bóveda.
+En cada laptop se selecciona la raíz local de la misma bóveda sincronizada. Las rutas absolutas pueden variar entre equipos; las subcarpetas de destino se derivan de la bóveda seleccionada.
 
-## 📁 Carpetas de destino en la bóveda
+## Configuración local y GitHub
 
-```
-Mi unidad de Google Drive/
-└── Mnemosfera/
-    └── Mnemosfera/                    ← Bóveda Obsidian
-        ├── Oráculo Polymatux/
-        │   ├── Transcripciones-YouTube/
-        │   └── Articulos-Web/
-        ├── 1. Panóptico Mnemosférico/
-        ├── Mnemoverso Episteme/
-        └── ...
+`config/config.yaml` contiene la ruta local de la bóveda y la clave API. Está excluido de Git. No compartas ese archivo ni subas claves API al repositorio.
 
-```
-
-> **Nota:** Las carpetas se sincronizan automáticamente entre dispositivos vía Google Drive.
-
-## ⚙️ Configuración
-
-El archivo `config/config.yaml` contiene toda la configuración:
-
-```yaml
-rutas:
-  boveda_obsidian: "RUTA_A_TU_BOVEDA"           # Bóveda de Obsidian
-  carpeta_transcripciones: "RUTA_TRANSCRIPCIONES" # Transcripciones de YouTube
-  carpeta_articulos: "RUTA_ARTICULOS"            # Artículos destilados
-
-apis:
-  deepseek_key: "TU_CLAVE_AQUI"                  # API key de DeepSeek
-```
-
-## 🧪 Tests
-
-```bash
-python -m pytest tests/ -v
-```
-
-## 📦 Dependencias principales
-
-- **PyQt6** — Interfaz gráfica
-- **OpenAI** — Cliente DeepSeek API
-- **YouTube Transcript API** — Obtención de subtítulos de videos
-- **Pyperclip** — Captura de texto desde el portapapeles
-
-## 🔒 Privacidad
-
-- Las API keys se almacenan localmente en `config/config.yaml`
-- Los datos personales (notas, transcripciones) permanecen en tu Google Drive
-- El repositorio es **privado** — solo tú tienes acceso
-
-## 📝 Licencia
-
-Uso personal. Todos los derechos reservados.
+Cada laptop necesita su propia instalación, configuración local y clave API. GitHub distribuye el código; Google Drive sincroniza las notas de la bóveda.

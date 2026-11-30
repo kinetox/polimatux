@@ -1,6 +1,6 @@
 # Polymatux — Sócrates de Silicio
 # Dependencias del proyecto
-# Generado automáticamente el 2026-07-29
+# Dependencias del flujo Obsidian: artículos web y videos de YouTube.
 
 # === Interfaz Gráfica ===
 PyQt6>=6.11.0
@@ -20,9 +20,6 @@ youtube-transcript-api>=1.2.4
 
 # === Acceso directo opcional de Windows ===
 pywin32>=312
-
-# === Utilidades ===
-requests>=2.34.2
 
 # === Testing ===
 pytest>=8.0.0

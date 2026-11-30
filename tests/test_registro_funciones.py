@@ -1,111 +1,31 @@
-"""
-Tests para registro_funciones.py
-Prueba los envoltorios y la lógica de parseo de argumentos.
-"""
+"""Comprobaciones del catálogo integrado con Obsidian."""
 
-import sys
 import os
+import sys
 
-# Añadir la raíz del proyecto al path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from registro_funciones import (
-    CATALOGO,
-    obtener_por_categoria,
-    envoltorio_diferenciador,
-    envoltorio_buscar_web,
-)
+from registro_funciones import CATALOGO, obtener_por_categoria
 
 
-class TestCatalogo:
-    """Pruebas sobre el catálogo de funciones"""
-
-    def test_catalogo_no_vacio(self):
-        """El catálogo debe tener funciones registradas"""
-        assert len(CATALOGO) > 0, "El catálogo no debería estar vacío"
-
-    def test_catalogo_tiene_campos_requeridos(self):
-        """Cada función debe tener los campos mínimos"""
-        for nombre, info in CATALOGO.items():
-            assert "funcion" in info, f"{nombre} no tiene 'funcion'"
-            assert "necesita_entrada" in info, f"{nombre} no tiene 'necesita_entrada'"
-            assert "descripcion" in info, f"{nombre} no tiene 'descripcion'"
-            assert "categoria" in info, f"{nombre} no tiene 'categoria'"
-
-    def test_categorias_definidas(self):
-        """Todas las categorías deben estar en COLORES_CATEGORIA"""
-        categorias = obtener_por_categoria()
-        categorias_validas = {"Texto", "Busqueda", "Multimedia", "Analisis"}
-        for cat in categorias:
-            assert cat in categorias_validas, f"Categoría '{cat}' no está en las válidas"
-
-    def test_obtener_por_categoria_estructura(self):
-        """obtener_por_categoria debe devolver dict con listas"""
-        categorias = obtener_por_categoria()
-        for cat, funciones in categorias.items():
-            assert isinstance(funciones, list), f"{cat} no es una lista"
-            for nombre, info in funciones:
-                assert isinstance(nombre, str)
-                assert isinstance(info, dict)
+def test_catalogo_contiene_solo_funciones_de_obsidian():
+    assert set(CATALOGO) == {
+        "Destilar artículo web",
+        "Consultar Mnemosfera (por nombre)",
+        "Transcribir video de YouTube",
+    }
 
 
-class TestEnvoltorioDiferenciador:
-    """Pruebas para el envoltorio del diferenciador"""
-
-    def test_sin_separador(self):
-        """Sin ||| debe devolver mensaje de error"""
-        resultado = envoltorio_diferenciador("texto unico")
-        assert "Error" in resultado
-        assert "|||" in resultado
-
-    def test_con_separador(self):
-        """Con ||| debe intentar comparar (puede fallar por API key)"""
-        resultado = envoltorio_diferenciador("hola|||mundo")
-        # Puede fallar por falta de API key, pero no debe crashear
-        assert resultado is not None
+def test_funciones_tienen_datos_de_interfaz():
+    for nombre, info in CATALOGO.items():
+        assert callable(info["funcion"]), nombre
+        assert info["necesita_entrada"] is True
+        assert info["etiqueta_entrada"].strip()
+        assert info["descripcion"].strip()
+        assert info["categoria"] == "Obsidian"
 
 
-class TestEnvoltorioBuscarWeb:
-    """Pruebas para el envoltorio de búsqueda web"""
-
-    def test_sin_motor_especificado(self):
-        """Sin ||| debe usar Google por defecto"""
-        resultado = envoltorio_buscar_web("python tutorial")
-        assert "python tutorial" in resultado
-        assert "google" in resultado
-
-    def test_con_motor_youtube(self):
-        """Con youtube||| debe parsear correctamente"""
-        resultado = envoltorio_buscar_web("youtube|||musica relajante")
-        assert "musica relajante" in resultado
-        assert "youtube" in resultado
-
-    def test_con_motor_personalizado(self):
-        """Con motor personalizado debe parsear correctamente"""
-        resultado = envoltorio_buscar_web("bing|||noticias hoy")
-        assert "noticias hoy" in resultado
-        assert "bing" in resultado
-
-
-class TestCatalogoConsistencia:
-    """Pruebas de consistencia del catálogo"""
-
-    def test_descripciones_no_vacias(self):
-        """Todas las funciones deben tener descripción"""
-        for nombre, info in CATALOGO.items():
-            desc = info.get("descripcion", "")
-            assert desc.strip(), f"{nombre} tiene descripción vacía"
-
-    def test_funciones_importables(self):
-        """Las funciones referenciadas deben ser callables"""
-        for nombre, info in CATALOGO.items():
-            func = info["funcion"]
-            assert callable(func), f"{nombre}: {func} no es callable"
-
-    def test_etiquetas_entrada_para_las_que_necesitan(self):
-        """Las funciones que necesitan entrada deben tener etiqueta"""
-        for nombre, info in CATALOGO.items():
-            if info["necesita_entrada"]:
-                assert "etiqueta_entrada" in info, (
-                    f"{nombre} necesita entrada pero no tiene 'etiqueta_entrada'"
-                )
+def test_catalogo_se_agrupa_en_categoria_obsidian():
+    categorias = obtener_por_categoria()
+    assert set(categorias) == {"Obsidian"}
+    assert len(categorias["Obsidian"]) == 3
