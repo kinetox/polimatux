@@ -258,22 +258,33 @@ apis:
 # ─── Instalar acceso directo ──────────────────────────────────────────────────
 
 def instalar_acceso_directo():
-    """Ejecuta el script de instalación de acceso directo si existe."""
+    """Crea un acceso en Inicio y ofrece otro opcional en el escritorio."""
     ruta_script = os.path.join(os.getcwd(), "instalar_acceso_directo.py")
     if not os.path.exists(ruta_script):
         adv("No se encontró 'instalar_acceso_directo.py'. Se omite.")
-        return
+        return False
 
-    if preguntar_si_no("¿Quieres crear un acceso directo en el escritorio?"):
-        info("Ejecutando instalador de acceso directo...")
-        resultado = subprocess.run(
-            [sys.executable, ruta_script],
-            capture_output=True, text=True
-        )
-        if resultado.returncode == 0:
-            ok("Acceso directo instalado.")
-        else:
-            adv(f"No se pudo instalar el acceso directo:\n{resultado.stderr}")
+    python_venv = os.path.join(os.getcwd(), "venv", "Scripts", "python.exe")
+    if not os.path.isfile(python_venv):
+        adv("No se encontró el Python del entorno virtual para crear los accesos directos.")
+        return False
+
+    argumentos = [python_venv, ruta_script]
+    crear_escritorio = preguntar_si_no(
+        "¿Quieres crear también un acceso directo en el escritorio?"
+    )
+    if crear_escritorio:
+        argumentos.append("--desktop")
+
+    info("Creando acceso directo en el menú Inicio...")
+    resultado = subprocess.run(argumentos, capture_output=True, text=True)
+    if resultado.returncode == 0:
+        for linea in resultado.stdout.splitlines():
+            ok(linea)
+        return True
+
+    adv(f"No se pudo crear el acceso directo:\n{resultado.stderr or resultado.stdout}")
+    return False
 
 
 # ─── Verificar rutas ─────────────────────────────────────────────────────────
@@ -361,7 +372,8 @@ def main():
     print("   Para iniciar Polymatux:")
     print(f"     {AZUL}python interfaz_polymatux.py{RESET}")
     print()
-    print("   O usa el acceso directo en el escritorio (si lo instalaste).")
+    print("   O busca Polymatux en el menú Inicio.")
+    print("   También puedes usar el acceso directo del escritorio si lo creaste.")
     print()
     print(f"   {AMARILLO}📝 Notas:{RESET}")
     print("   - Si dejaste la API key vacía, edita 'config/config.yaml'")

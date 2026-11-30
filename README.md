@@ -41,7 +41,7 @@ Para iniciar Polymatux manualmente desde la carpeta del proyecto:
 venv\Scripts\python.exe interfaz_polymatux.py
 ```
 
-El instalador también puede crear un acceso directo en el escritorio.
+Al terminar, el instalador crea **Polymatux** en el menú Inicio y puede crear también un acceso directo en el escritorio. El acceso del menú apunta al entorno virtual y al icono de esa instalación.
 
 El icono de Polymatux se incluye en el repositorio para que aparezca igual en las distintas laptops, tanto en la ventana como en el acceso directo.
 
