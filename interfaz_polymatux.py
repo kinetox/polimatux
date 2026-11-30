@@ -58,7 +58,9 @@ class HiloEjecutor(QThread):
             sys.path.insert(0, funciones_dir)
         salida = io.StringIO()
         try:
-            with contextlib.redirect_stdout(salida):
+            # El acceso de Windows usa pythonw.exe, donde stdout/stderr pueden
+            # ser None. FastEmbed/tqdm escriben mensajes de descarga en stderr.
+            with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(salida):
                 resultado = self.funcion(self.argumento) if self.argumento is not None else self.funcion()
             texto = salida.getvalue().strip()
             if isinstance(resultado, dict) and resultado.get("tipo") == "html":
