@@ -10,23 +10,17 @@ if FUNCIONES_DIR not in sys.path:
 
 
 def envoltorio_consultar_mnemosfera(termino):
-    from consultar_mnemosfera import buscar_notas
+    from consultar_mnemosfera import buscar_mnemosfera, indexar_mnemosfera
 
-    resultados = buscar_notas(termino)
-    if not resultados:
-        return f"No encontré notas con '{termino}' en el título ni en sus palabras clave."
-
-    salida = f"Encontré {len(resultados)} nota(s) para '{termino}':\n\n"
-    for numero, nota in enumerate(resultados[:10], 1):
-        detalles = []
-        if nota["palabras_clave"]:
-            detalles.append("palabra clave: " + ", ".join(nota["palabras_clave"]))
-        if nota["coincide_nombre"]:
-            detalles.append("coincide en el nombre")
-        salida += f"{numero}. {nota['nombre']} — {'; '.join(detalles)}\n"
-    if len(resultados) > 10:
-        salida += f"\n… y {len(resultados) - 10} más."
-    return salida
+    if isinstance(termino, dict):
+        if termino.get("accion") == "indexar":
+            return indexar_mnemosfera()
+        consulta = termino.get("consulta", "")
+        modo = termino.get("modo", "combinada")
+    else:
+        consulta = str(termino or "")
+        modo = "combinada"
+    return buscar_mnemosfera(consulta, modo)
 
 
 def envoltorio_transcribir_youtube(url):
@@ -92,9 +86,9 @@ CATALOGO = {
     "Buscar en Mnemosfera (título o palabra clave)": {
         "funcion": envoltorio_consultar_mnemosfera,
         "necesita_entrada": True,
-        "etiqueta_entrada": "Escribe un título o palabra clave de Obsidian:",
-        "descripcion": "Busca por título o por las palabras clave de los metadatos",
-        "ayuda": "La búsqueda recorre títulos y palabras clave de las notas de tu bóveda.",
+        "etiqueta_entrada": "Busca en Mnemosfera:",
+        "descripcion": "Encuentra notas por título, metadatos, contenido o afinidad de ideas",
+        "ayuda": "Combina la búsqueda literal con la semántica. La primera vez, actualiza el índice local para buscar también por sentido.",
         "categoria": "Obsidian",
     },
     "Transcribir video de YouTube": {

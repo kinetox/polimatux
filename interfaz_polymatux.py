@@ -8,19 +8,22 @@ import io
 import os
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QFont, QIcon, QTextCursor
+from PyQt6.QtCore import Qt, QThread, QUrl, pyqtSignal
+from PyQt6.QtGui import QDesktopServices, QFont, QIcon, QTextCursor
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QComboBox,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QTextBrowser,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -41,7 +44,7 @@ LINE = "#e4e0d6"
 
 
 class HiloEjecutor(QThread):
-    resultado_listo = pyqtSignal(str)
+    resultado_listo = pyqtSignal(object)
     progreso = pyqtSignal(str)
 
     def __init__(self, funcion, argumento=None):
@@ -58,9 +61,14 @@ class HiloEjecutor(QThread):
             with contextlib.redirect_stdout(salida):
                 resultado = self.funcion(self.argumento) if self.argumento is not None else self.funcion()
             texto = salida.getvalue().strip()
-            if resultado:
-                texto = f"{texto}\n{resultado}" if texto else str(resultado)
-            self.resultado_listo.emit(texto or "La operación ha concluido.")
+            if isinstance(resultado, dict) and resultado.get("tipo") == "html":
+                self.resultado_listo.emit(resultado)
+            else:
+                if isinstance(resultado, dict) and resultado.get("tipo") == "texto":
+                    resultado = resultado.get("texto", "")
+                if resultado:
+                    texto = f"{texto}\n{resultado}" if texto else str(resultado)
+                self.resultado_listo.emit(texto or "La operación ha concluido.")
         except Exception as error:
             self.resultado_listo.emit(f"No se pudo completar la operación.\n\n{error}")
 
@@ -91,6 +99,8 @@ class DialogoEntrada(QDialog):
         layout.addWidget(detalle)
 
         self.campo_url = None
+        self.combo_modo = None
+        self.es_busqueda = nombre == "Buscar en Mnemosfera (título o palabra clave)"
         if nombre == "Destilar artículo web":
             etiqueta_url = QLabel("ENLACE DEL ARTÍCULO")
             etiqueta_url.setObjectName("fieldLabel")
@@ -114,6 +124,19 @@ class DialogoEntrada(QDialog):
             self.campo_texto.setMinimumHeight(250)
             layout.addWidget(etiqueta)
             layout.addWidget(self.campo_texto, 1)
+        elif self.es_busqueda:
+            etiqueta = QLabel(info.get("etiqueta_entrada", "Busca en Mnemosfera:"))
+            etiqueta.setObjectName("fieldLabel")
+            self.campo_texto = QLineEdit()
+            self.campo_texto.setPlaceholderText("Una idea, nombre, concepto o frase")
+            self.campo_texto.setMinimumHeight(44)
+            self.combo_modo = QComboBox()
+            self.combo_modo.addItem("Combinada · palabras y significado", "combinada")
+            self.combo_modo.addItem("Literal · títulos, metadatos y texto", "literal")
+            self.combo_modo.addItem("Semántica · ideas expresadas de otra forma", "semantica")
+            layout.addWidget(etiqueta)
+            layout.addWidget(self.campo_texto)
+            layout.addWidget(self.combo_modo)
         else:
             etiqueta = QLabel(info.get("etiqueta_entrada", "Tu consulta"))
             etiqueta.setObjectName("fieldLabel")
@@ -130,10 +153,16 @@ class DialogoEntrada(QDialog):
         cancelar = QPushButton("Volver")
         cancelar.setObjectName("secondaryButton")
         cancelar.clicked.connect(self.reject)
-        iniciar = QPushButton("Comenzar")
+        iniciar = QPushButton("Buscar" if self.es_busqueda else "Comenzar")
         iniciar.setObjectName("primaryButton")
         iniciar.clicked.connect(self.aceptar)
         botones.addWidget(cancelar)
+        if self.es_busqueda:
+            indexar = QPushButton("Actualizar índice")
+            indexar.setObjectName("secondaryButton")
+            indexar.setToolTip("Lee la bóveda y prepara la búsqueda semántica en este equipo")
+            indexar.clicked.connect(self.aceptar_indexacion)
+            botones.addWidget(indexar)
         botones.addWidget(iniciar)
         layout.addLayout(botones)
 
@@ -151,7 +180,13 @@ class DialogoEntrada(QDialog):
         """)
 
     def aceptar(self):
-        if self.campo_url is not None:
+        if self.es_busqueda:
+            consulta = self.campo_texto.text().strip()
+            if not consulta:
+                QMessageBox.information(self, "Falta la consulta", "Escribe una palabra o una idea para buscar.")
+                return
+            self.resultado = {"consulta": consulta, "modo": self.combo_modo.currentData()}
+        elif self.campo_url is not None:
             url = self.campo_url.text().strip()
             texto = self.campo_texto.toPlainText().strip()
             if not url or not texto:
@@ -167,6 +202,10 @@ class DialogoEntrada(QDialog):
             self.resultado = self.campo_texto.text().strip()
             if not self.resultado:
                 return
+        self.accept()
+
+    def aceptar_indexacion(self):
+        self.resultado = {"accion": "indexar"}
         self.accept()
 
 
@@ -275,7 +314,7 @@ class VentanaPolymatux(QWidget):
             ("Destilar artículo web", "✧", "Artículo web", "Conserva el enlace y convierte el argumento del artículo en una nota para Mnemosfera.", GOLD),
             ("Destilar texto libre", "¶", "Destilar texto", "Pega un fragmento, ensayo, apunte o transcripción; no hace falta una URL.", TEAL),
             ("Transcribir video de YouTube", "▷", "Transcribir video de YouTube", "Recupera las ideas del video y guárdalas en una nota estructurada para Mnemosfera.", INK_SOFT),
-            ("Buscar en Mnemosfera (título o palabra clave)", "⌕", "Buscar en Mnemosfera", "Encuentra notas a partir de sus títulos y palabras clave, sin salir de tu bóveda.", GOLD),
+            ("Buscar en Mnemosfera (título o palabra clave)", "⌕", "Buscar en Mnemosfera", "Encuentra notas por sus títulos, conceptos, texto y afinidad de ideas; abre cada resultado en la bóveda.", GOLD),
         ]
         for indice, (nombre, simbolo, titulo_tarjeta, descripcion, color) in enumerate(diseno):
             if nombre not in CATALOGO:
@@ -298,10 +337,12 @@ class VentanaPolymatux(QWidget):
         row.addWidget(self.boton_limpiar)
         content.addLayout(row)
 
-        self.salida = QTextEdit()
+        self.salida = QTextBrowser()
         self.salida.setReadOnly(True)
+        self.salida.setOpenLinks(False)
+        self.salida.anchorClicked.connect(self.abrir_enlace_resultado)
         self.salida.setPlaceholderText("Aquí aparecerán las notas creadas, los resultados de búsqueda y el curso de cada operación. Elige una herramienta para comenzar.")
-        self.salida.setStyleSheet(f"QTextEdit {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 12px; padding: 16px; color: {TEXT}; font-size: 12px; }}")
+        self.salida.setStyleSheet(f"QTextBrowser {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 12px; padding: 16px; color: {TEXT}; font-size: 12px; }}")
         content.addWidget(self.salida, 1)
 
         note = QLabel("Las notas se guardan en la bóveda configurada. Las operaciones de creación usan los servicios indicados en tu configuración local.")
@@ -344,10 +385,21 @@ class VentanaPolymatux(QWidget):
         self.hilo.start()
 
     def mostrar_resultado(self, texto):
+        if isinstance(texto, dict) and texto.get("tipo") == "html":
+            self.salida.append(texto.get("html", ""))
+            return
         cursor = self.salida.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
-        cursor.insertText(texto + "\n\n")
+        cursor.insertText(str(texto) + "\n\n")
         self.salida.setTextCursor(cursor)
+
+    def abrir_enlace_resultado(self, url):
+        destino = url.toString()
+        if destino.startswith("open-note:"):
+            ruta = unquote(destino[len("open-note:"):])
+            QDesktopServices.openUrl(QUrl.fromLocalFile(ruta))
+        else:
+            QDesktopServices.openUrl(url)
 
     def limpiar(self):
         self.salida.clear()

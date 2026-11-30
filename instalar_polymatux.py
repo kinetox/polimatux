@@ -65,21 +65,20 @@ def preguntar_si_no(pregunta, por_defecto="s"):
 # ─── Paso 1: Entorno virtual ─────────────────────────────────────────────────
 
 def crear_entorno_virtual():
-    """Crea el entorno virtual si no existe e instala dependencias."""
+    """Crea o actualiza el entorno virtual e instala las dependencias."""
     ruta_venv = os.path.join(os.getcwd(), "venv")
-    if os.path.exists(ruta_venv):
-        ok("El entorno virtual ya existe.")
-        return True
-
-    info("Creando entorno virtual...")
-    resultado = subprocess.run(
-        [sys.executable, "-m", "venv", "venv"],
-        capture_output=True, text=True
-    )
-    if resultado.returncode != 0:
-        error(f"No se pudo crear el entorno virtual:\n{resultado.stderr}")
-        return False
-    ok("Entorno virtual creado.")
+    if not os.path.exists(ruta_venv):
+        info("Creando entorno virtual...")
+        resultado = subprocess.run(
+            [sys.executable, "-m", "venv", "venv"],
+            capture_output=True, text=True
+        )
+        if resultado.returncode != 0:
+            error(f"No se pudo crear el entorno virtual:\n{resultado.stderr}")
+            return False
+        ok("Entorno virtual creado.")
+    else:
+        ok("El entorno virtual ya existe; se actualizarán las dependencias del proyecto.")
 
     # Determinar el Python del venv
     if sys.platform == "win32":
@@ -87,7 +86,7 @@ def crear_entorno_virtual():
     else:
         python_venv = os.path.join(ruta_venv, "bin", "python")
 
-    info("Instalando dependencias desde requirements.txt...")
+    info("Instalando o actualizando dependencias desde requirements.txt...")
     resultado = subprocess.run(
         [python_venv, "-m", "pip", "install", "-r", "requirements.txt"],
         capture_output=True, text=True

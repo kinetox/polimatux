@@ -12,6 +12,11 @@ openai>=2.48.0
 PyYAML>=6.0.3
 pillow>=12.3.0
 
+# === Búsqueda semántica local de Obsidian ===
+# El modelo multilingüe se descarga una vez, al crear el índice, y queda en AppData.
+fastembed>=0.7.0
+lancedb>=0.20.0
+
 # === Portapapeles ===
 pyperclip>=1.11.0
 
