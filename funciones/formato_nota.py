@@ -30,7 +30,7 @@ No entregues un resumen escolar ni una transcripción apenas corregida. Reconstr
 
 No añadas una sección de aplicaciones prácticas. No uses frases de plantilla como «el contenido aborda», «en conclusión», «como modelo de IA» o «posibles aplicaciones». No inventes datos, citas, intenciones ni relaciones con autores. Cuando el tema lo permita, enlaza explícitamente la reflexión con al menos un pensador o una obra de la tradición; nombra la persona u obra y explica con precisión qué ilumina esa cercanía y dónde se separan las ideas. Preséntalo como lectura interpretativa, nunca como influencia demostrada. No fuerces nombres cuando no exista una resonancia sólida.
 
-Devuelve únicamente los campos indicados, cada etiqueta en una línea propia y en el orden pedido. En RECORRIDO, CONCEPTOS, RESONANCIAS, TENSIONES y PREGUNTAS usa viñetas de Markdown; cada viñeta debe contener una idea desarrollada, no una palabra suelta. En IDEAS_CLAVE y ENTIDADES separa los elementos con comas. Mantén TEXTO_DESTILADO entre 800 y 1200 palabras para YouTube, o entre 500 y 900 para artículos; elimina reiteraciones y conserva los argumentos, matices y ejemplos imprescindibles."""
+Devuelve únicamente los campos indicados, cada etiqueta en una línea propia y en el orden pedido. En RECORRIDO, CONCEPTOS, RESONANCIAS, TENSIONES y PREGUNTAS usa viñetas de Markdown; cada viñeta debe contener una idea desarrollada, no una palabra suelta. En IDEAS_CLAVE y ENTIDADES separa los elementos con comas. Ajusta TEXTO_DESTILADO al origen: 800–1200 palabras para YouTube; 500–900 para artículos si la fuente los permite; para texto libre respeta la escala del original. No alargues textos breves con contenido inventado. En todos los casos elimina reiteraciones y conserva los argumentos, matices y ejemplos imprescindibles."""
 
 
 def parsear_campos(respuesta):
@@ -55,6 +55,20 @@ def parsear_campos(respuesta):
     }
 
 
+def _limpiar_marcado_exterior(valor):
+    """Quita negrita/cursiva que no debe formar parte del nombre de un metadato."""
+    valor = valor.strip()
+    cambio = True
+    while cambio:
+        cambio = False
+        for marcador in ("**", "__", "*", "_"):
+            if valor.startswith(marcador) and valor.endswith(marcador) and len(valor) > 2 * len(marcador):
+                valor = valor[len(marcador):-len(marcador)].strip()
+                cambio = True
+                break
+    return valor
+
+
 def lista_de_valores(valor):
     """Convierte listas separadas por coma o viñetas en valores limpios."""
     if not valor or valor.strip().lower() in {"ninguna", "ninguno", "no aplica"}:
@@ -66,7 +80,10 @@ def lista_de_valores(valor):
     else:
         elementos = re.split(r"[,;]", valor)
 
-    return [elemento.strip().strip('"\'') for elemento in elementos if elemento.strip()]
+    return [
+        _limpiar_marcado_exterior(elemento.strip().strip('"\''))
+        for elemento in elementos if elemento.strip()
+    ]
 
 
 def limitar_palabras(texto, maximo):
@@ -115,7 +132,8 @@ def _nombres_conceptos(valor, respaldo):
     for linea in valor.splitlines():
         linea = re.sub(r"^\s*[-*•]\s+", "", linea).strip()
         if linea:
-            nombres.append(re.split(r"\s*[—–:]\s+", linea, maxsplit=1)[0].strip())
+            nombre = re.split(r"\s*[—–:]\s+", linea, maxsplit=1)[0].strip()
+            nombres.append(_limpiar_marcado_exterior(nombre))
     return nombres or respaldo
 
 
@@ -126,7 +144,7 @@ def _conceptos_con_vinculos(valor):
     for linea in lineas:
         linea = re.sub(r"^[-*•]\s+", "", linea).strip()
         partes = re.split(r"\s*[—–:]\s+", linea, maxsplit=1)
-        nombre = partes[0].strip()
+        nombre = _limpiar_marcado_exterior(partes[0].strip())
         desarrollo = partes[1].strip() if len(partes) > 1 else ""
         if nombre and not nombre.startswith("[["):
             nombre = f"[[{nombre}]]"
@@ -137,10 +155,11 @@ def _conceptos_con_vinculos(valor):
 def _enlaces(valores):
     if not valores:
         return "_Ninguna identificada._"
-    return ", ".join(
-        valor if valor.startswith("[[") else f"[[{valor}]]"
-        for valor in valores
-    )
+    enlaces = []
+    for valor in valores:
+        valor = _limpiar_marcado_exterior(valor)
+        enlaces.append(valor if valor.startswith("[[") else f"[[{valor}]]")
+    return ", ".join(enlaces)
 
 
 def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
@@ -165,7 +184,7 @@ def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
     metadatos = {
         "title": titulo,
         "source_type": tipo,
-        "source_url": fuente,
+        "source_url": fuente or None,
         "created": date.today().isoformat(),
         "tags": list(dict.fromkeys(tag for tag in tags if tag)),
         "keywords": ideas,
@@ -177,7 +196,12 @@ def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
     ).strip()
 
     texto_destilado = limitar_palabras(texto_destilado, max_palabras)
-    etiqueta_texto = "Transcripción destilada" if tipo == "youtube" else "Desarrollo del artículo"
+    etiqueta_texto = {
+        "youtube": "Transcripción destilada",
+        "texto": "Desarrollo del texto",
+        "articulo": "Desarrollo del artículo",
+    }.get(tipo, "Desarrollo de la fuente")
+    referencia = fuente if fuente else "_No aplica; texto proporcionado directamente en Polymatux._"
     contenido = f"""---
 {frontmatter}
 ---
@@ -217,7 +241,7 @@ def renderizar_nota(respuesta, fuente, tipo, carpeta_destino, max_palabras):
 
 ---
 
-**URL:** {fuente}
+**URL:** {referencia}
 **Ideas clave:** {_enlaces(ideas)}
 **Entidades:** {_enlaces(entidades)}
 """

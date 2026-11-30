@@ -49,16 +49,35 @@ def envoltorio_transcribir_youtube(url):
         return f"Error al transcribir YouTube: {error}"
 
 
-def envoltorio_destilar_articulo(fuente):
-    import pyperclip
+def envoltorio_destilar_articulo(entrada):
     from destilar_articulo import procesar_con_deepseek, guardar_nota
 
-    texto_copiado = pyperclip.paste()
-    if not texto_copiado.strip():
-        return "Error: no hay texto en el portapapeles. Copia el artículo primero."
-    resultado = procesar_con_deepseek(texto_copiado)
+    # Acepta el nuevo formulario explícito y conserva compatibilidad con notas
+    # o scripts antiguos que enviaban solo la URL y usaban el portapapeles.
+    if isinstance(entrada, dict):
+        fuente = entrada.get("url", "").strip()
+        texto = entrada.get("texto", "").strip()
+    else:
+        import pyperclip
+        fuente = str(entrada or "").strip()
+        texto = pyperclip.paste().strip()
+    if not texto:
+        return "Error: pega el texto del artículo antes de continuar."
+    if not fuente:
+        return "Error: añade el enlace del artículo."
+    resultado = procesar_con_deepseek(texto)
     ruta = guardar_nota(resultado, fuente)
     return f"Artículo destilado y guardado en:\n{ruta}"
+
+
+def envoltorio_destilar_texto(texto):
+    from destilar_texto import procesar_con_deepseek, guardar_nota
+
+    if not isinstance(texto, str) or not texto.strip():
+        return "Pega el texto que quieres destilar."
+    resultado = procesar_con_deepseek(texto)
+    ruta = guardar_nota(resultado)
+    return f"Texto destilado y guardado en:\n{ruta}"
 
 
 CATALOGO = {
@@ -66,6 +85,7 @@ CATALOGO = {
         "funcion": envoltorio_destilar_articulo,
         "necesita_entrada": True,
         "etiqueta_entrada": "Copia el texto del artículo y pega su URL:",
+        "ayuda": "Pega el texto que quieres destilar y añade su enlace para que la nota conserve la fuente.",
         "descripcion": "Convierte un artículo copiado en una nota filosófica para Obsidian",
         "categoria": "Obsidian",
     },
@@ -74,6 +94,7 @@ CATALOGO = {
         "necesita_entrada": True,
         "etiqueta_entrada": "Escribe un título o palabra clave de Obsidian:",
         "descripcion": "Busca por título o por las palabras clave de los metadatos",
+        "ayuda": "La búsqueda recorre títulos y palabras clave de las notas de tu bóveda.",
         "categoria": "Obsidian",
     },
     "Transcribir video de YouTube": {
@@ -81,7 +102,17 @@ CATALOGO = {
         "necesita_entrada": True,
         "etiqueta_entrada": "Pega la URL del video de YouTube:",
         "descripcion": "Obtiene y destila la transcripción para guardarla como nota en Obsidian",
+        "ayuda": "Pega un enlace de YouTube con subtítulos disponibles. Polymatux preparará una nota en tu bóveda.",
         "categoria": "Obsidian",
+    },
+    "Destilar texto libre": {
+        "funcion": envoltorio_destilar_texto,
+        "necesita_entrada": True,
+        "etiqueta_entrada": "Pega el texto que quieres convertir en nota:",
+        "ayuda": "Analiza un texto sin pedir enlace: fragmento, ensayo, apunte o transcripción. La nota se guarda en Articulos-Web.",
+        "descripcion": "Transforma texto pegado en una nota filosófica con la estructura completa de Mnemosfera",
+        "categoria": "Obsidian",
+        "entrada_multilinea": True,
     },
 }
 

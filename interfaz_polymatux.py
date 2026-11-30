@@ -1,948 +1,374 @@
-"""
-Polymatux — Sócrates de Silicio
-Interfaz moderna tipo ChatGPT/Claude
-"""
+"""Interfaz de escritorio de Polymatux, Sócrates de Silicio."""
 
-import sys
-import io
+from __future__ import annotations
+
 import contextlib
+import ctypes
+import io
+import os
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QFont, QIcon, QTextCursor
 from PyQt6.QtWidgets import (
-    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
-    QListWidget, QTextEdit, QPushButton, QLabel, QDialog, QFrame,
-    QListWidgetItem, QScrollArea, QSplitter, QSizePolicy,
-    QSystemTrayIcon, QMenu
+    QApplication,
+    QDialog,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QRect, QSize, QPropertyAnimation, QEasingCurve
-from PyQt6.QtGui import QFont, QIcon, QColor, QPalette, QPainter, QLinearGradient, QBrush, QAction, QPixmap
-
-sys.path.append("funciones")
-
-# ─── Paleta moderna ───────────────────────────────────────────────────────────
-BLANCO = "#ffffff"
-FONDO = "#f0f2f5"
-FONDO_PANEL = "#ffffff"
-BORDE = "#e4e6ea"
-TEXTO = "#1a1a2e"
-TEXTO_SECUNDARIO = "#6b7280"
-TEXTO_MUTED = "#9ca3af"
-ACENTO = "#7c3aed"
-ACENTO_HOVER = "#6d28d9"
-ACENTO_CLARO = "#ede9fe"
-EXITO = "#10b981"
-ERROR = "#ef4444"
-ADVERTENCIA = "#f59e0b"
-AZUL = "#3b82f6"
-CIAN = "#06b6d4"
-
-COLORES_CATEGORIA = {
-    "Obsidian": ACENTO,
-}
-
-ICONOS_CATEGORIA = {
-    "Obsidian": "◈",
-}
 
 
-# ─── Estilo global ────────────────────────────────────────────────────────────
-ESTILO_GLOBAL = f"""
-QWidget {{
-    font-family: 'Segoe UI', 'SF Pro Display', -apple-system, sans-serif;
-    color: {TEXTO};
-}}
-QListWidget {{
-    background-color: {FONDO_PANEL};
-    border: 1px solid {BORDE};
-    border-radius: 12px;
-    padding: 4px;
-    outline: none;
-}}
-QListWidget::item {{
-    border-radius: 8px;
-    margin: 2px 4px;
-    padding: 0px;
-}}
-QListWidget::item:selected {{
-    background-color: {ACENTO_CLARO};
-}}
-QListWidget::item:hover:!selected {{
-    background-color: #f8f9fb;
-}}
-QScrollBar:vertical {{
-    background: transparent;
-    width: 6px;
-    border-radius: 3px;
-}}
-QScrollBar::handle:vertical {{
-    background: #d1d5db;
-    border-radius: 3px;
-    min-height: 30px;
-}}
-QScrollBar::handle:vertical:hover {{
-    background: #9ca3af;
-}}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-    height: 0px;
-}}
-QTextEdit {{
-    background-color: {FONDO_PANEL};
-    color: {TEXTO};
-    border: 1px solid {BORDE};
-    border-radius: 12px;
-    padding: 16px;
-    font-size: 13px;
-    selection-background-color: {ACENTO_CLARO};
-    selection-color: {ACENTO};
-}}
-QTextEdit:focus {{
-    border: 1px solid {ACENTO};
-}}
-QLineEdit {{
-    background-color: {FONDO};
-    color: {TEXTO};
-    border: 1px solid {BORDE};
-    border-radius: 10px;
-    padding: 10px 16px;
-    font-size: 13px;
-    selection-background-color: {ACENTO_CLARO};
-    selection-color: {ACENTO};
-}}
-QLineEdit:focus {{
-    border: 1px solid {ACENTO};
-    background-color: {FONDO_PANEL};
-}}
-QPushButton {{
-    font-weight: 600;
-    border-radius: 8px;
-    padding: 8px 20px;
-    font-size: 12px;
-}}
-"""
+BASE_DIR = Path(__file__).resolve().parent
+ICON_PATH = BASE_DIR / "polymatux.ico"
+INK = "#182638"
+INK_SOFT = "#27394b"
+PAPER = "#f5f2eb"
+CARD = "#fffefa"
+TEXT = "#253241"
+MUTED = "#72808a"
+GOLD = "#bd9853"
+TEAL = "#397f79"
+LINE = "#e4e0d6"
 
-
-# ─── Diálogo de entrada moderno ──────────────────────────────────────────────
-
-class DialogoEntrada(QDialog):
-    def __init__(self, titulo, etiqueta, descripcion="", parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(titulo)
-        self.resize(560, 380)
-        self.setMinimumSize(480, 320)
-        self.texto_resultado = None
-
-        self.setStyleSheet(f"""
-            QDialog {{
-                background-color: {FONDO_PANEL};
-                border-radius: 16px;
-            }}
-        """)
-
-        layout = QVBoxLayout()
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
-
-        # Header
-        header = QFrame()
-        header.setStyleSheet("background: transparent;")
-        h_layout = QVBoxLayout(header)
-        h_layout.setContentsMargins(0, 0, 0, 0)
-        h_layout.setSpacing(4)
-
-        titulo_label = QLabel(titulo)
-        titulo_label.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        titulo_label.setStyleSheet(f"color: {TEXTO}; background: transparent;")
-
-        if descripcion:
-            desc_label = QLabel(descripcion)
-            desc_label.setFont(QFont("Segoe UI", 10))
-            desc_label.setWordWrap(True)
-            desc_label.setStyleSheet(f"color: {TEXTO_SECUNDARIO}; background: transparent;")
-            h_layout.addWidget(titulo_label)
-            h_layout.addWidget(desc_label)
-        else:
-            h_layout.addWidget(titulo_label)
-
-        layout.addWidget(header)
-
-        # Input
-        etiqueta_label = QLabel(etiqueta)
-        etiqueta_label.setFont(QFont("Segoe UI", 10))
-        etiqueta_label.setWordWrap(True)
-        etiqueta_label.setStyleSheet(f"color: {TEXTO_SECUNDARIO};")
-
-        self.campo_texto = QTextEdit()
-        self.campo_texto.setFont(QFont("Segoe UI", 12))
-        self.campo_texto.setPlaceholderText("Escribe aquí...")
-        self.campo_texto.setMinimumHeight(100)
-        self.campo_texto.setStyleSheet(f"""
-            QTextEdit {{
-                background-color: {FONDO};
-                color: {TEXTO};
-                border: 1px solid {BORDE};
-                border-radius: 10px;
-                padding: 12px;
-                font-size: 13px;
-                selection-background-color: {ACENTO_CLARO};
-                selection-color: {ACENTO};
-            }}
-            QTextEdit:focus {{
-                border: 1px solid {ACENTO};
-                background-color: {FONDO_PANEL};
-            }}
-        """)
-
-        # Botones
-        fila_botones = QHBoxLayout()
-        fila_botones.setSpacing(10)
-
-        # Botón Pegar
-        boton_pegar = QPushButton("📋 Pegar")
-        boton_pegar.setCursor(Qt.CursorShape.PointingHandCursor)
-        boton_pegar.setFixedHeight(40)
-        boton_pegar.setStyleSheet(f"""
-            QPushButton {{
-                background-color: transparent;
-                color: {TEXTO_SECUNDARIO};
-                border: 1px solid {BORDE};
-                border-radius: 8px;
-                padding: 0 18px;
-                font-size: 12px;
-                font-weight: 600;
-            }}
-            QPushButton:hover {{
-                color: {AZUL};
-                border-color: {AZUL}40;
-                background-color: #eff6ff;
-            }}
-        """)
-        boton_pegar.clicked.connect(self.pegar_texto)
-
-        boton_cancelar = QPushButton("Cancelar")
-        boton_cancelar.setCursor(Qt.CursorShape.PointingHandCursor)
-        boton_cancelar.setFixedHeight(40)
-        boton_cancelar.setStyleSheet(f"""
-            QPushButton {{
-                background-color: transparent;
-                color: {TEXTO_SECUNDARIO};
-                border: 1px solid {BORDE};
-                border-radius: 8px;
-                padding: 0 24px;
-                font-size: 12px;
-                font-weight: 600;
-            }}
-            QPushButton:hover {{
-                color: {ERROR};
-                border-color: {ERROR};
-                background-color: #fef2f2;
-            }}
-        """)
-        boton_cancelar.clicked.connect(self.reject)
-
-        boton_aceptar = QPushButton("Ejecutar")
-        boton_aceptar.setCursor(Qt.CursorShape.PointingHandCursor)
-        boton_aceptar.setFixedHeight(40)
-        boton_aceptar.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {ACENTO};
-                color: white;
-                border: none;
-                border-radius: 8px;
-                padding: 0 28px;
-                font-size: 12px;
-                font-weight: 600;
-            }}
-            QPushButton:hover {{
-                background-color: {ACENTO_HOVER};
-            }}
-        """)
-        boton_aceptar.clicked.connect(self.aceptar)
-
-        fila_botones.addWidget(boton_pegar)
-        fila_botones.addStretch()
-        fila_botones.addWidget(boton_cancelar)
-        fila_botones.addWidget(boton_aceptar)
-
-        layout.addWidget(etiqueta_label)
-        layout.addWidget(self.campo_texto, stretch=1)
-        layout.addLayout(fila_botones)
-
-        self.setLayout(layout)
-
-    def aceptar(self):
-        texto = self.campo_texto.toPlainText().strip()
-        self.texto_resultado = texto
-        self.accept()
-
-    def pegar_texto(self):
-        """Pega el contenido del portapapeles en el campo de texto"""
-        import pyperclip
-        try:
-            texto = pyperclip.paste()
-            if texto:
-                self.campo_texto.insertPlainText(texto)
-        except:
-            pass
-
-    @staticmethod
-    def pedir_texto(titulo, etiqueta, descripcion="", parent=None):
-        dialogo = DialogoEntrada(titulo, etiqueta, descripcion, parent)
-        resultado = dialogo.exec()
-        if resultado == QDialog.DialogCode.Accepted and dialogo.texto_resultado:
-            return dialogo.texto_resultado
-        return None
-
-
-# ─── Hilo ejecutor ────────────────────────────────────────────────────────────
 
 class HiloEjecutor(QThread):
     resultado_listo = pyqtSignal(str)
+    progreso = pyqtSignal(str)
 
-    def __init__(self, funcion_a_ejecutar, argumento=None):
+    def __init__(self, funcion, argumento=None):
         super().__init__()
-        self.funcion_a_ejecutar = funcion_a_ejecutar
+        self.funcion = funcion
         self.argumento = argumento
 
     def run(self):
-        import sys as _sys
-        if "funciones" not in _sys.path and "funciones" not in str(_sys.path):
-            _sys.path.append("funciones")
-
-        salida_capturada = io.StringIO()
+        funciones_dir = str(BASE_DIR / "funciones")
+        if funciones_dir not in sys.path:
+            sys.path.insert(0, funciones_dir)
+        salida = io.StringIO()
         try:
-            with contextlib.redirect_stdout(salida_capturada):
-                if self.argumento is not None:
-                    resultado = self.funcion_a_ejecutar(self.argumento)
-                else:
-                    resultado = self.funcion_a_ejecutar()
-            texto_salida = salida_capturada.getvalue()
+            with contextlib.redirect_stdout(salida):
+                resultado = self.funcion(self.argumento) if self.argumento is not None else self.funcion()
+            texto = salida.getvalue().strip()
             if resultado:
-                if texto_salida:
-                    texto_salida += "\n" + str(resultado)
-                else:
-                    texto_salida = str(resultado)
-            if not texto_salida.strip():
-                texto_salida = "Operación completada."
-            self.resultado_listo.emit(texto_salida)
-        except Exception as e:
-            import traceback
-            error_detallado = traceback.format_exc()
-            self.resultado_listo.emit(f"Error: {e}\n\n{error_detallado}")
+                texto = f"{texto}\n{resultado}" if texto else str(resultado)
+            self.resultado_listo.emit(texto or "La operación ha concluido.")
+        except Exception as error:
+            self.resultado_listo.emit(f"No se pudo completar la operación.\n\n{error}")
 
 
-# ─── Widget de item de lista moderno ──────────────────────────────────────────
+class DialogoEntrada(QDialog):
+    """Entrada contextual: URL y texto para artículos, campo breve para otras acciones."""
 
-class ItemFuncionWidget(QFrame):
-    def __init__(self, nombre, descripcion, categoria, parent=None):
+    def __init__(self, nombre, info, parent=None):
         super().__init__(parent)
         self.nombre = nombre
-        self.descripcion = descripcion
-        self.categoria = categoria
-        self.setup_ui()
+        self.info = info
+        self.resultado = None
+        self.setWindowTitle(nombre)
+        self.setWindowIcon(QIcon(str(ICON_PATH)))
+        self.setMinimumWidth(540)
+        self.setStyleSheet(f"QDialog {{ background: {PAPER}; color: {TEXT}; }}")
 
-    def setup_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 26, 28, 24)
+        layout.setSpacing(12)
+
+        titulo = QLabel(nombre)
+        titulo.setObjectName("dialogTitle")
+        detalle = QLabel(info.get("ayuda", info.get("descripcion", "")))
+        detalle.setWordWrap(True)
+        detalle.setObjectName("dialogHelp")
+        layout.addWidget(titulo)
+        layout.addWidget(detalle)
+
+        self.campo_url = None
+        if nombre == "Destilar artículo web":
+            etiqueta_url = QLabel("ENLACE DEL ARTÍCULO")
+            etiqueta_url.setObjectName("fieldLabel")
+            self.campo_url = QLineEdit()
+            self.campo_url.setPlaceholderText("https://…")
+            self.campo_url.setMinimumHeight(42)
+            self.campo_texto = QTextEdit()
+            self.campo_texto.setPlaceholderText("Pega aquí el texto del artículo")
+            self.campo_texto.setMinimumHeight(210)
+            layout.addWidget(etiqueta_url)
+            layout.addWidget(self.campo_url)
+            etiqueta_texto = QLabel("TEXTO QUE QUIERES DESTILAR")
+            etiqueta_texto.setObjectName("fieldLabel")
+            layout.addWidget(etiqueta_texto)
+            layout.addWidget(self.campo_texto, 1)
+        elif nombre == "Destilar texto libre":
+            etiqueta = QLabel(info.get("etiqueta_entrada", "Pega el texto:"))
+            etiqueta.setObjectName("fieldLabel")
+            self.campo_texto = QTextEdit()
+            self.campo_texto.setPlaceholderText("Pega aquí un fragmento, ensayo, apunte o transcripción")
+            self.campo_texto.setMinimumHeight(250)
+            layout.addWidget(etiqueta)
+            layout.addWidget(self.campo_texto, 1)
+        else:
+            etiqueta = QLabel(info.get("etiqueta_entrada", "Tu consulta"))
+            etiqueta.setObjectName("fieldLabel")
+            self.campo_texto = QLineEdit()
+            self.campo_texto.setPlaceholderText(
+                "Pega la URL de YouTube" if "YouTube" in nombre else "Una palabra, nombre o concepto"
+            )
+            self.campo_texto.setMinimumHeight(44)
+            layout.addWidget(etiqueta)
+            layout.addWidget(self.campo_texto)
+
+        botones = QHBoxLayout()
+        botones.addStretch()
+        cancelar = QPushButton("Volver")
+        cancelar.setObjectName("secondaryButton")
+        cancelar.clicked.connect(self.reject)
+        iniciar = QPushButton("Comenzar")
+        iniciar.setObjectName("primaryButton")
+        iniciar.clicked.connect(self.aceptar)
+        botones.addWidget(cancelar)
+        botones.addWidget(iniciar)
+        layout.addLayout(botones)
+
+        self.setStyleSheet(self.styleSheet() + f"""
+            QLabel#dialogTitle {{ color: {INK}; font: 600 22px 'Segoe UI'; }}
+            QLabel#dialogHelp {{ color: {MUTED}; font-size: 13px; padding-bottom: 4px; }}
+            QLabel#fieldLabel {{ color: {TEAL}; font-size: 10px; font-weight: 700; letter-spacing: 1px; }}
+            QLineEdit, QTextEdit {{ background: {CARD}; color: {TEXT}; border: 1px solid {LINE};
+                border-radius: 9px; padding: 10px 12px; font-size: 13px; }}
+            QLineEdit:focus, QTextEdit:focus {{ border: 1px solid {TEAL}; }}
+            QPushButton {{ min-height: 38px; padding: 0 18px; border-radius: 8px; font-weight: 600; }}
+            QPushButton#secondaryButton {{ background: transparent; color: {MUTED}; border: 1px solid {LINE}; }}
+            QPushButton#primaryButton {{ background: {INK}; color: white; border: none; }}
+            QPushButton#primaryButton:hover {{ background: {TEAL}; }}
+        """)
+
+    def aceptar(self):
+        if self.campo_url is not None:
+            url = self.campo_url.text().strip()
+            texto = self.campo_texto.toPlainText().strip()
+            if not url or not texto:
+                QMessageBox.information(self, "Falta información", "Añade el enlace y el texto del artículo.")
+                return
+            self.resultado = {"url": url, "texto": texto}
+        elif isinstance(self.campo_texto, QTextEdit):
+            self.resultado = self.campo_texto.toPlainText().strip()
+            if not self.resultado:
+                QMessageBox.information(self, "Falta el texto", "Pega el texto que quieres destilar.")
+                return
+        else:
+            self.resultado = self.campo_texto.text().strip()
+            if not self.resultado:
+                return
+        self.accept()
+
+
+class TarjetaFuncion(QFrame):
+    activada = pyqtSignal(str)
+
+    def __init__(self, nombre, simbolo, titulo, descripcion, acento):
+        super().__init__()
+        self.nombre = nombre
+        self.setObjectName("functionCard")
         self.setStyleSheet(f"""
-            ItemFuncionWidget {{
-                background-color: transparent;
-                border-radius: 8px;
-            }}
-            ItemFuncionWidget:hover {{
-                background-color: #f8f9fb;
-            }}
+            QFrame#functionCard {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 14px; }}
+            QFrame#functionCard:hover {{ border: 1px solid {acento}; }}
         """)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 18)
+        layout.setSpacing(10)
 
-        layout = QVBoxLayout()
-        layout.setContentsMargins(14, 10, 14, 10)
-        layout.setSpacing(3)
+        symbol = QLabel(simbolo)
+        symbol.setFixedSize(42, 42)
+        symbol.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        symbol.setStyleSheet(f"background: {acento}18; color: {acento}; border-radius: 12px; font-size: 21px;")
+        layout.addWidget(symbol)
 
-        # Fila superior: nombre + badge
-        fila_superior = QHBoxLayout()
-        fila_superior.setSpacing(8)
+        heading = QLabel(titulo)
+        heading.setWordWrap(True)
+        heading.setStyleSheet(f"color: {INK}; font: 600 17px 'Segoe UI'; background: transparent;")
+        body = QLabel(descripcion)
+        body.setWordWrap(True)
+        body.setAlignment(Qt.AlignmentFlag.AlignTop)
+        body.setStyleSheet(f"color: {MUTED}; font-size: 12px; background: transparent; line-height: 1.4;")
+        layout.addWidget(heading)
+        layout.addWidget(body, 1)
 
-        nombre_label = QLabel(self.nombre)
-        nombre_label.setFont(QFont("Segoe UI", 12, QFont.Weight.DemiBold))
-        nombre_label.setStyleSheet(f"color: {TEXTO}; background: transparent;")
+        button = QPushButton("Abrir herramienta  →")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setStyleSheet(f"QPushButton {{ text-align: left; background: transparent; color: {acento}; border: 0; padding: 7px 0 0; font-weight: 700; }}")
+        button.clicked.connect(lambda: self.activada.emit(self.nombre))
+        layout.addWidget(button)
 
-        color_cat = COLORES_CATEGORIA.get(self.categoria, TEXTO_SECUNDARIO)
-        badge = QLabel(self.categoria)
-        badge.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-        badge.setStyleSheet(f"""
-            color: {color_cat};
-            background-color: {color_cat}15;
-            border-radius: 4px;
-            padding: 2px 8px;
-            font-size: 9px;
-            letter-spacing: 0.5px;
-        """)
-
-        fila_superior.addWidget(nombre_label)
-        fila_superior.addWidget(badge)
-        fila_superior.addStretch()
-
-        desc_label = QLabel(self.descripcion)
-        desc_label.setFont(QFont("Segoe UI", 10))
-        desc_label.setWordWrap(True)
-        desc_label.setStyleSheet(f"color: {TEXTO_SECUNDARIO}; background: transparent;")
-
-        layout.addLayout(fila_superior)
-        layout.addWidget(desc_label)
-        self.setLayout(layout)
-
-
-# ─── Ventana principal ────────────────────────────────────────────────────────
 
 class VentanaPolymatux(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Polymatux — Sócrates de Silicio")
-        self.setWindowIcon(QIcon("polymatux.ico"))
-        self.resize(1200, 800)
-        self.setMinimumSize(900, 600)
-        self.setStyleSheet(f"QWidget {{ background-color: {FONDO}; }}")
-        self.iniciar_interfaz()
+        self.setWindowIcon(QIcon(str(ICON_PATH)))
+        self.resize(1080, 790)
+        self.setMinimumSize(880, 680)
+        self.setStyleSheet(f"QWidget {{ font-family: 'Segoe UI'; color: {TEXT}; }}")
+        self.hilo = None
+        self._crear_interfaz()
 
-    def iniciar_interfaz(self):
-        layout_principal = QVBoxLayout()
-        layout_principal.setContentsMargins(0, 0, 0, 0)
-        layout_principal.setSpacing(0)
+    def _crear_interfaz(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        # ─── HEADER MODERNO ───────────────────────────────────────────────────
         header = QFrame()
-        header.setFixedHeight(64)
-        header.setStyleSheet(f"""
-            QFrame {{
-                background-color: {FONDO_PANEL};
-                border-bottom: 1px solid {BORDE};
-            }}
-        """)
+        header.setStyleSheet(f"background: {INK};")
         header_layout = QHBoxLayout(header)
-        header_layout.setContentsMargins(24, 0, 24, 0)
-
-        # Logo y nombre
-        logo_container = QHBoxLayout()
-        logo_container.setSpacing(12)
-
-        # Emblema decorativo (con fondo blanco para que resalte)
-        emblema_label = QLabel()
-        emblema_pixmap = QPixmap("polymatux_emblema_bg.png")
-        if not emblema_pixmap.isNull():
-            emblema_pixmap = emblema_pixmap.scaled(44, 44, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            emblema_label.setPixmap(emblema_pixmap)
-        else:
-            emblema_label.setText("◈")
-            emblema_label.setFont(QFont("Segoe UI", 22, QFont.Weight.Bold))
-            emblema_label.setStyleSheet(f"color: {ACENTO}; background: transparent;")
-        emblema_label.setFixedSize(44, 44)
-        emblema_label.setStyleSheet("background: transparent;")
-
-        titulo_col = QVBoxLayout()
-        titulo_col.setSpacing(0)
-
-        titulo_app = QLabel("Polymatux")
-        titulo_app.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        titulo_app.setStyleSheet(f"color: {TEXTO}; background: transparent;")
-
-        subtitulo_app = QLabel("Sócrates de Silicio")
-        subtitulo_app.setFont(QFont("Segoe UI", 9))
-        subtitulo_app.setStyleSheet(f"color: {TEXTO_SECUNDARIO}; background: transparent;")
-
-        titulo_col.addWidget(titulo_app)
-        titulo_col.addWidget(subtitulo_app)
-
-        logo_container.addWidget(emblema_label)
-        logo_container.addLayout(titulo_col)
-        header_layout.addLayout(logo_container)
+        header_layout.setContentsMargins(34, 19, 34, 19)
+        brand = QHBoxLayout()
+        brand.setSpacing(13)
+        mark = QLabel()
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark.setFixedSize(42, 42)
+        mark.setPixmap(QIcon(str(ICON_PATH)).pixmap(42, 42))
+        mark.setStyleSheet("background: transparent;")
+        brand.addWidget(mark)
+        names = QVBoxLayout()
+        names.setSpacing(1)
+        app_name = QLabel("Polymatux")
+        app_name.setStyleSheet("color: #fffdf7; font: 600 20px 'Segoe UI'; background: transparent;")
+        tagline = QLabel("SÓCRATES DE SILICIO  ·  EN LOS PLIEGUES DE LA MEMORIA Y EL AZAR")
+        tagline.setStyleSheet("color: #bdc8ca; font-size: 9px; letter-spacing: 0.8px; background: transparent;")
+        names.addWidget(app_name)
+        names.addWidget(tagline)
+        brand.addLayout(names)
+        header_layout.addLayout(brand)
         header_layout.addStretch()
+        self.estado_boveda = QLabel()
+        self.estado_boveda.setStyleSheet("color: #d7eee4; background: #2b4a49; border: 1px solid #52706b; border-radius: 14px; padding: 8px 13px; font-size: 11px; font-weight: 600;")
+        header_layout.addWidget(self.estado_boveda)
+        root.addWidget(header)
 
-        # Badges
+        main = QWidget()
+        main.setStyleSheet(f"background: {PAPER};")
+        content = QVBoxLayout(main)
+        content.setContentsMargins(36, 27, 36, 24)
+        content.setSpacing(16)
+
+        eyebrow = QLabel("Lo leído permanece, aguardando aquella mónada que lo revele.")
+        eyebrow.setStyleSheet(f"color: {TEAL}; font-size: 13px; font-weight: 600;")
+        title = QLabel("¿Qué merece ser pensado con más profundidad?")
+        title.setWordWrap(True)
+        title.setStyleSheet(f"color: {INK}; font: 600 27px 'Segoe UI';")
+        content.addWidget(eyebrow)
+        content.addWidget(title)
+
+        cards = QGridLayout()
+        cards.setSpacing(13)
+        self.tarjetas = []
         from registro_funciones import CATALOGO
-        count = len(CATALOGO)
 
-        badge_modulos = QLabel(f"{count} módulos")
-        badge_modulos.setFont(QFont("Segoe UI", 9, QFont.Weight.Medium))
-        badge_modulos.setStyleSheet(f"""
-            color: {TEXTO_SECUNDARIO};
-            background-color: {FONDO};
-            border-radius: 16px;
-            padding: 6px 14px;
-            font-size: 11px;
-        """)
+        diseno = [
+            ("Destilar artículo web", "✧", "Artículo web", "Conserva el enlace y convierte el argumento del artículo en una nota para Mnemosfera.", GOLD),
+            ("Destilar texto libre", "¶", "Destilar texto", "Pega un fragmento, ensayo, apunte o transcripción; no hace falta una URL.", TEAL),
+            ("Transcribir video de YouTube", "▷", "Transcribir video de YouTube", "Recupera las ideas del video y guárdalas en una nota estructurada para Mnemosfera.", INK_SOFT),
+            ("Buscar en Mnemosfera (título o palabra clave)", "⌕", "Buscar en Mnemosfera", "Encuentra notas a partir de sus títulos y palabras clave, sin salir de tu bóveda.", GOLD),
+        ]
+        for indice, (nombre, simbolo, titulo_tarjeta, descripcion, color) in enumerate(diseno):
+            if nombre not in CATALOGO:
+                continue
+            card = TarjetaFuncion(nombre, simbolo, titulo_tarjeta, descripcion, color)
+            card.activada.connect(self.ejecutar_funcion)
+            self.tarjetas.append(card)
+            cards.addWidget(card, indice // 2, indice % 2)
+        content.addLayout(cards)
 
-        badge_online = QLabel("●  Online")
-        badge_online.setFont(QFont("Segoe UI", 9, QFont.Weight.Medium))
-        badge_online.setStyleSheet(f"""
-            color: {EXITO};
-            background-color: {EXITO}10;
-            border-radius: 16px;
-            padding: 6px 14px;
-            font-size: 11px;
-        """)
-
-        header_layout.addWidget(badge_modulos)
-        header_layout.addSpacing(8)
-        header_layout.addWidget(badge_online)
-        layout_principal.addWidget(header)
-
-        # ─── CUERPO ───────────────────────────────────────────────────────────
-        cuerpo = QHBoxLayout()
-        cuerpo.setContentsMargins(20, 16, 20, 16)
-        cuerpo.setSpacing(16)
-
-        # ─── PANEL IZQUIERDO (sidebar) ────────────────────────────────────────
-        panel_izq = QVBoxLayout()
-        panel_izq.setSpacing(10)
-        panel_izq.setContentsMargins(0, 0, 0, 0)
-
-        # Buscador
-        search_container = QFrame()
-        search_container.setFixedHeight(44)
-        search_container.setStyleSheet(f"""
-            QFrame {{
-                background-color: {FONDO};
-                border: 1px solid {BORDE};
-                border-radius: 10px;
-            }}
-            QFrame:focus-within {{
-                border: 1px solid {ACENTO};
-                background-color: {FONDO_PANEL};
-            }}
-        """)
-        search_layout = QHBoxLayout(search_container)
-        search_layout.setContentsMargins(12, 0, 12, 0)
-        search_layout.setSpacing(8)
-
-        icono_search = QLabel("⌕")
-        icono_search.setFont(QFont("Segoe UI", 16))
-        icono_search.setStyleSheet(f"color: {TEXTO_MUTED}; background: transparent;")
-
-        self.campo_busqueda = QLineEdit()
-        self.campo_busqueda.setPlaceholderText("Buscar función...")
-        self.campo_busqueda.setStyleSheet(f"""
-            QLineEdit {{
-                background-color: transparent;
-                color: {TEXTO};
-                border: none;
-                font-size: 13px;
-            }}
-            QLineEdit:focus {{ outline: none; }}
-        """)
-        self.campo_busqueda.textChanged.connect(self.filtrar_lista)
-
-        search_layout.addWidget(icono_search)
-        search_layout.addWidget(self.campo_busqueda)
-
-        # Lista de funciones
-        self.lista_funciones = QListWidget()
-        self.lista_funciones.setMinimumWidth(340)
-        self.lista_funciones.setMaximumWidth(420)
-        self.lista_funciones.setFont(QFont("Segoe UI", 11))
-        self.lista_funciones.setStyleSheet(f"""
-            QListWidget {{
-                background-color: {FONDO_PANEL};
-                border: 1px solid {BORDE};
-                border-radius: 12px;
-                padding: 4px;
-                outline: none;
-            }}
-            QListWidget::item {{
-                border-radius: 8px;
-                margin: 2px 4px;
-                padding: 0px;
-            }}
-            QListWidget::item:selected {{
-                background-color: {ACENTO_CLARO};
-            }}
-            QListWidget::item:hover:!selected {{
-                background-color: #f8f9fb;
-            }}
-            QScrollBar:vertical {{
-                background: transparent;
-                width: 6px;
-                border-radius: 3px;
-            }}
-            QScrollBar::handle:vertical {{
-                background: #d1d5db;
-                border-radius: 3px;
-                min-height: 30px;
-            }}
-            QScrollBar::handle:vertical:hover {{
-                background: #9ca3af;
-            }}
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-                height: 0px;
-            }}
-        """)
-        self.lista_funciones.itemClicked.connect(self.al_seleccionar_funcion)
-        self.lista_funciones.currentItemChanged.connect(self.al_cambiar_seleccion)
-
-        panel_izq.addWidget(search_container)
-        panel_izq.addWidget(self.lista_funciones, stretch=1)
-
-        # ─── PANEL DERECHO ────────────────────────────────────────────────────
-        panel_der = QVBoxLayout()
-        panel_der.setSpacing(12)
-        panel_der.setContentsMargins(0, 0, 0, 0)
-
-        # Panel de información
-        self.info_panel = QFrame()
-        self.info_panel.setMinimumHeight(100)
-        self.info_panel.setMaximumHeight(140)
-        self.info_panel.setStyleSheet(f"""
-            QFrame {{
-                background-color: {FONDO_PANEL};
-                border: 1px solid {BORDE};
-                border-radius: 12px;
-            }}
-        """)
-        info_layout = QVBoxLayout(self.info_panel)
-        info_layout.setContentsMargins(20, 14, 20, 14)
-        info_layout.setSpacing(6)
-
-        info_header = QHBoxLayout()
-        info_header.setSpacing(8)
-
-        self.info_titulo = QLabel("Selecciona una función")
-        self.info_titulo.setFont(QFont("Segoe UI", 14, QFont.Weight.DemiBold))
-        self.info_titulo.setStyleSheet(f"color: {TEXTO}; background: transparent;")
-
-        self.info_badge = QLabel("")
-        self.info_badge.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
-        self.info_badge.setStyleSheet("background: transparent;")
-
-        info_header.addWidget(self.info_titulo)
-        info_header.addWidget(self.info_badge)
-        info_header.addStretch()
-
-        self.info_descripcion = QLabel("Explora las herramientas disponibles en el panel izquierdo.")
-        self.info_descripcion.setFont(QFont("Segoe UI", 10))
-        self.info_descripcion.setWordWrap(True)
-        self.info_descripcion.setStyleSheet(f"color: {TEXTO_SECUNDARIO}; background: transparent;")
-
-        info_layout.addLayout(info_header)
-        info_layout.addWidget(self.info_descripcion)
-
-        # Consola de resultados
-        output_header = QHBoxLayout()
-        output_header.setSpacing(8)
-
-        output_titulo = QLabel("Resultados")
-        output_titulo.setFont(QFont("Segoe UI", 11, QFont.Weight.DemiBold))
-        output_titulo.setStyleSheet(f"color: {TEXTO};")
-
+        row = QHBoxLayout()
+        section = QLabel("Cuaderno de trabajo")
+        section.setStyleSheet(f"color: {INK}; font: 600 17px 'Segoe UI';")
         self.boton_limpiar = QPushButton("Limpiar")
         self.boton_limpiar.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.boton_limpiar.setFixedHeight(32)
-        self.boton_limpiar.setStyleSheet(f"""
-            QPushButton {{
-                background-color: transparent;
-                color: {TEXTO_SECUNDARIO};
-                border: 1px solid {BORDE};
-                border-radius: 6px;
-                padding: 0 14px;
-                font-size: 11px;
-                font-weight: 500;
-            }}
-            QPushButton:hover {{
-                color: {ERROR};
-                border-color: {ERROR}40;
-                background-color: #fef2f2;
-            }}
-        """)
-        self.boton_limpiar.clicked.connect(self.limpiar_resultados)
+        self.boton_limpiar.setStyleSheet(f"color: {MUTED}; background: transparent; border: 1px solid {LINE}; border-radius: 7px; padding: 7px 13px;")
+        self.boton_limpiar.clicked.connect(self.limpiar)
+        row.addWidget(section)
+        row.addStretch()
+        row.addWidget(self.boton_limpiar)
+        content.addLayout(row)
 
-        output_header.addWidget(output_titulo)
-        output_header.addStretch()
-        output_header.addWidget(self.boton_limpiar)
+        self.salida = QTextEdit()
+        self.salida.setReadOnly(True)
+        self.salida.setPlaceholderText("Aquí aparecerán las notas creadas, los resultados de búsqueda y el curso de cada operación. Elige una herramienta para comenzar.")
+        self.salida.setStyleSheet(f"QTextEdit {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 12px; padding: 16px; color: {TEXT}; font-size: 12px; }}")
+        content.addWidget(self.salida, 1)
 
-        self.area_resultados = QTextEdit()
-        self.area_resultados.setReadOnly(True)
-        self.area_resultados.setFont(QFont("Segoe UI", 11))
-        self.area_resultados.setPlaceholderText("Los resultados aparecerán aquí...")
-        self.area_resultados.setStyleSheet(f"""
-            QTextEdit {{
-                background-color: {FONDO_PANEL};
-                color: {TEXTO};
-                border: 1px solid {BORDE};
-                border-radius: 12px;
-                padding: 20px;
-                font-size: 13px;
-                line-height: 1.6;
-                selection-background-color: {ACENTO_CLARO};
-                selection-color: {ACENTO};
-            }}
-            QTextEdit:focus {{
-                border: 1px solid {ACENTO};
-            }}
-            QScrollBar:vertical {{
-                background: transparent;
-                width: 6px;
-                border-radius: 3px;
-            }}
-            QScrollBar::handle:vertical {{
-                background: #d1d5db;
-                border-radius: 3px;
-                min-height: 30px;
-            }}
-            QScrollBar::handle:vertical:hover {{
-                background: #9ca3af;
-            }}
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-                height: 0px;
-            }}
-        """)
+        note = QLabel("Las notas se guardan en la bóveda configurada. Las operaciones de creación usan los servicios indicados en tu configuración local.")
+        note.setWordWrap(True)
+        note.setStyleSheet(f"color: {MUTED}; font-size: 10px;")
+        content.addWidget(note)
+        root.addWidget(main, 1)
 
-        panel_der.addWidget(self.info_panel)
-        panel_der.addLayout(output_header)
-        panel_der.addWidget(self.area_resultados, stretch=1)
+        self._mostrar_estado_boveda()
 
-        cuerpo.addLayout(panel_izq, 2)
-        cuerpo.addLayout(panel_der, 3)
-        layout_principal.addLayout(cuerpo, stretch=1)
+    def _mostrar_estado_boveda(self):
+        ruta_config = BASE_DIR / "config" / "config.yaml"
+        try:
+            import yaml
+            datos = yaml.safe_load(ruta_config.read_text(encoding="utf-8")) or {}
+            ruta = Path(datos.get("rutas", {}).get("boveda_obsidian", ""))
+            nombre = ruta.name if ruta.name else str(ruta)
+            if ruta.is_dir():
+                self.estado_boveda.setText(f"●  Mnemosfera conectada · {nombre}")
+            else:
+                self.estado_boveda.setText("○  Configura la bóveda en este equipo")
+        except Exception:
+            self.estado_boveda.setText("○  Configura la bóveda en este equipo")
 
-        # ─── FOOTER ───────────────────────────────────────────────────────────
-        footer = QFrame()
-        footer.setFixedHeight(36)
-        footer.setStyleSheet(f"""
-            QFrame {{
-                background-color: {FONDO_PANEL};
-                border-top: 1px solid {BORDE};
-            }}
-        """)
-        footer_layout = QHBoxLayout(footer)
-        footer_layout.setContentsMargins(24, 0, 24, 0)
-
-        footer_izq = QLabel("Polymatux v3.0")
-        footer_izq.setFont(QFont("Segoe UI", 9))
-        footer_izq.setStyleSheet(f"color: {TEXTO_MUTED}; background: transparent;")
-
-        footer_der = QLabel("Sócrates de Silicio")
-        footer_der.setFont(QFont("Segoe UI", 9))
-        footer_der.setStyleSheet(f"color: {TEXTO_MUTED}; background: transparent;")
-
-        footer_layout.addWidget(footer_izq)
-        footer_layout.addStretch()
-        footer_layout.addWidget(footer_der)
-        layout_principal.addWidget(footer)
-
-        self.setLayout(layout_principal)
-        self.cargar_funciones()
-
-    def cargar_funciones(self):
-        from registro_funciones import CATALOGO, obtener_por_categoria
-
-        self.lista_funciones.clear()
-        categorias = obtener_por_categoria()
-        orden = ["Obsidian"]
-
-        for cat in orden:
-            if cat in categorias:
-                # Separador de categoría
-                item_sep = QListWidgetItem()
-                item_sep.setFlags(Qt.ItemFlag.NoItemFlags)
-                item_sep.setSizeHint(QRect(0, 0, 0, 32).size())
-                self.lista_funciones.addItem(item_sep)
-
-                icono = ICONOS_CATEGORIA.get(cat, "◈")
-                color_cat = COLORES_CATEGORIA.get(cat, TEXTO_SECUNDARIO)
-                widget_sep = QLabel(f"  {icono}  {cat}")
-                widget_sep.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-                widget_sep.setStyleSheet(f"""
-                    color: {color_cat};
-                    letter-spacing: 1px;
-                    padding: 6px 12px;
-                    border-bottom: 1px solid {color_cat}20;
-                    background: transparent;
-                """)
-                self.lista_funciones.setItemWidget(item_sep, widget_sep)
-
-                # Funciones de la categoría
-                for nombre, info in categorias[cat]:
-                    item = QListWidgetItem()
-                    item.setSizeHint(QRect(0, 0, 0, 72).size())
-                    self.lista_funciones.addItem(item)
-
-                    widget = ItemFuncionWidget(nombre, info.get("descripcion", ""), cat)
-                    self.lista_funciones.setItemWidget(item, widget)
-
-    def filtrar_lista(self, texto):
-        from registro_funciones import CATALOGO, obtener_por_categoria
-
-        self.lista_funciones.clear()
-        texto_busqueda = texto.lower()
-
-        if not texto_busqueda:
-            self.cargar_funciones()
-            return
-
-        categorias = obtener_por_categoria()
-        orden = ["Obsidian"]
-
-        for cat in orden:
-            if cat in categorias:
-                filtradas = [
-                    (n, i) for n, i in categorias[cat]
-                    if texto_busqueda in n.lower() or texto_busqueda in i.get("descripcion", "").lower()
-                ]
-                if filtradas:
-                    item_sep = QListWidgetItem()
-                    item_sep.setFlags(Qt.ItemFlag.NoItemFlags)
-                    item_sep.setSizeHint(QRect(0, 0, 0, 32).size())
-                    self.lista_funciones.addItem(item_sep)
-
-                    icono = ICONOS_CATEGORIA.get(cat, "◈")
-                    color_cat = COLORES_CATEGORIA.get(cat, TEXTO_SECUNDARIO)
-                    widget_sep = QLabel(f"  {icono}  {cat}")
-                    widget_sep.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
-                    widget_sep.setStyleSheet(f"""
-                        color: {color_cat};
-                        letter-spacing: 1px;
-                        padding: 6px 12px;
-                        border-bottom: 1px solid {color_cat}20;
-                        background: transparent;
-                    """)
-                    self.lista_funciones.setItemWidget(item_sep, widget_sep)
-
-                    for nombre, info in filtradas:
-                        item = QListWidgetItem()
-                        item.setSizeHint(QRect(0, 0, 0, 72).size())
-                        self.lista_funciones.addItem(item)
-                        widget = ItemFuncionWidget(nombre, info.get("descripcion", ""), cat)
-                        self.lista_funciones.setItemWidget(item, widget)
-
-        if self.lista_funciones.count() == 0:
-            item = QListWidgetItem()
-            item.setFlags(Qt.ItemFlag.NoItemFlags)
-            item.setSizeHint(QRect(0, 0, 0, 60).size())
-            self.lista_funciones.addItem(item)
-            widget_empty = QLabel("  No se encontraron módulos")
-            widget_empty.setFont(QFont("Segoe UI", 11))
-            widget_empty.setStyleSheet(f"color: {TEXTO_SECUNDARIO}; padding: 20px; background: transparent;")
-            self.lista_funciones.setItemWidget(item, widget_empty)
-
-    def al_cambiar_seleccion(self, current, previous):
-        if current is None:
-            return
-
+    def ejecutar_funcion(self, nombre):
         from registro_funciones import CATALOGO
-
-        widget = self.lista_funciones.itemWidget(current)
-        if widget is None or not hasattr(widget, 'nombre'):
-            return
-
-        nombre = widget.nombre
         info = CATALOGO.get(nombre)
         if not info:
             return
-
-        self.info_titulo.setText(nombre)
-        self.info_descripcion.setText(info.get("descripcion", ""))
-
-        color_cat = COLORES_CATEGORIA.get(info.get("categoria", ""), TEXTO_SECUNDARIO)
-        self.info_badge.setText(info.get("categoria", "General"))
-        self.info_badge.setStyleSheet(f"""
-            color: {color_cat};
-            background-color: {color_cat}15;
-            border-radius: 4px;
-            padding: 2px 10px;
-            font-size: 9px;
-            letter-spacing: 0.5px;
-        """)
-
-    def al_seleccionar_funcion(self, item):
-        from registro_funciones import CATALOGO
-
-        widget = self.lista_funciones.itemWidget(item)
-        if widget is None or not hasattr(widget, 'nombre'):
-            return
-
-        nombre = widget.nombre
-        info = CATALOGO.get(nombre)
-        if not info:
-            return
-
-        # Mostrar en consola
-        self.area_resultados.append("")
-        self.area_resultados.append(f"── {nombre} ──")
-        self.area_resultados.append("")
-
-        if info["necesita_entrada"]:
-            texto = DialogoEntrada.pedir_texto(
-                nombre,
-                info.get("etiqueta_entrada", "Ingresa el texto:"),
-                info.get("descripcion", ""),
-                self
-            )
-            if not texto:
-                self.area_resultados.append("Operación cancelada.")
+        entrada = None
+        if info.get("necesita_entrada"):
+            dialogo = DialogoEntrada(nombre, info, self)
+            if dialogo.exec() != QDialog.DialogCode.Accepted:
                 return
-            self.hilo = HiloEjecutor(info["funcion"], texto)
-        else:
-            self.hilo = HiloEjecutor(info["funcion"])
-
-        self.area_resultados.append("Procesando...")
+            entrada = dialogo.resultado
+        self.salida.append(f"<p style='color:{TEAL}; font-weight:700'>✦ {nombre}</p>")
+        self.salida.append("<p style='color:#72808a'>En curso…</p>")
+        self.hilo = HiloEjecutor(info["funcion"], entrada)
         self.hilo.resultado_listo.connect(self.mostrar_resultado)
         self.hilo.start()
 
     def mostrar_resultado(self, texto):
-        self.area_resultados.append("")
-        self.area_resultados.append(texto)
-        self.area_resultados.append("")
-        self.area_resultados.append("─── ◆ ───")
-        self.area_resultados.append("")
+        cursor = self.salida.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        cursor.insertText(texto + "\n\n")
+        self.salida.setTextCursor(cursor)
 
-        cursor = self.area_resultados.textCursor()
-        cursor.movePosition(cursor.MoveOperation.End)
-        self.area_resultados.setTextCursor(cursor)
-
-    def limpiar_resultados(self):
-        self.area_resultados.clear()
-
-    def closeEvent(self, event):
-        """En lugar de cerrar, minimiza a la bandeja del sistema"""
-        event.ignore()
-        self.hide()
-        if hasattr(self, 'tray_icon') and self.tray_icon:
-            self.tray_icon.showMessage(
-                "Polymatux",
-                "Sigo aquí en la bandeja del sistema. Haz clic para abrirme.",
-                QSystemTrayIcon.MessageIcon.Information,
-                2000
-            )
+    def limpiar(self):
+        self.salida.clear()
 
 
-# ─── Entry point ──────────────────────────────────────────────────────────────
-
-if __name__ == "__main__":
+def main():
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Kinetox.Polymatux")
+        except (AttributeError, OSError):
+            pass
     app = QApplication(sys.argv)
+    app.setApplicationName("Polymatux")
+    app.setOrganizationName("Kinetox")
+    app.setWindowIcon(QIcon(str(ICON_PATH)))
     app.setStyle("Fusion")
     app.setFont(QFont("Segoe UI", 10))
-
-    ventana = VentanaPolymatux()
-
-    if QSystemTrayIcon.isSystemTrayAvailable():
-        tray_icon = QSystemTrayIcon(QIcon("polymatux.ico"), app)
-        tray_icon.setToolTip("Polymatux — Sócrates de Silicio")
-
-        tray_menu = QMenu()
-        mostrar_action = QAction("Mostrar Polymatux")
-        mostrar_action.triggered.connect(lambda: (ventana.show(), ventana.raise_(), ventana.activateWindow()))
-        tray_menu.addAction(mostrar_action)
-
-        tray_menu.addSeparator()
-
-        salir_action = QAction("Salir")
-        salir_action.triggered.connect(app.quit)
-        tray_menu.addAction(salir_action)
-
-        tray_icon.setContextMenu(tray_menu)
-        tray_icon.activated.connect(
-            lambda reason: (
-                ventana.show(),
-                ventana.raise_(),
-                ventana.activateWindow()
-            ) if reason == QSystemTrayIcon.ActivationReason.DoubleClick else None
-        )
-        tray_icon.show()
-
-        ventana.tray_icon = tray_icon
-
-    ventana.show()
+    window = VentanaPolymatux()
+    window.show()
     sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

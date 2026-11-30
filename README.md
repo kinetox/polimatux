@@ -4,9 +4,12 @@ Polymatux convierte artículos web y videos de YouTube en notas de conocimiento 
 
 ## Funciones
 
-- **Destilar artículo web:** copia el texto del artículo, abre la función y pega su URL. Polymatux procesa el texto copiado y guarda una nota en la bóveda.
+- **Destilar artículo web:** pega el texto y la URL en sus campos separados. Polymatux conserva la fuente y guarda la nota en la bóveda.
+- **Destilar texto libre:** pega un fragmento, ensayo, apunte o transcripción sin URL. Guarda la nota con la estructura completa en Articulos-Web.
 - **Transcribir video de YouTube:** pega la URL; Polymatux obtiene los subtítulos disponibles, crea una nota y la guarda en la bóveda.
 - **Buscar en Mnemosfera:** busca el término en el nombre de las notas y en sus palabras clave YAML. Para notas antiguas, también lee el campo final **Ideas clave**. No realiza búsqueda semántica.
+
+La ventana de escritorio presenta estas herramientas como acciones principales. Para destilar un artículo solicita por separado su enlace y el texto; así la nota conserva una fuente explícita y no depende del portapapeles.
 
 Las notas siguen una estructura filosófica común, incluyen metadatos YAML y conservan URL, ideas clave y entidades al final. Los nombres únicos previenen sobrescribir notas ya existentes.
 
@@ -39,6 +42,8 @@ venv\Scripts\python.exe interfaz_polymatux.py
 ```
 
 El instalador también puede crear un acceso directo en el escritorio.
+
+El icono de Polymatux se incluye en el repositorio para que aparezca igual en las distintas laptops, tanto en la ventana como en el acceso directo.
 
 ## Carpetas de salida
 

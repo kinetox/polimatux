@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#263b50"/>
+      <stop offset="1" stop-color="#142333"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0c27c"/>
+      <stop offset="1" stop-color="#ac8643"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="190" fill="none" stroke="url(#gold)" stroke-width="7" opacity=".9"/>
+  <path d="M137 207c0-63 50-107 119-107s119 44 119 107v112c0 62-48 103-119 103s-119-41-119-103z" fill="#1d3042" stroke="#d5b56d" stroke-width="8"/>
+  <path d="M151 208 119 145l83 34m159 29 32-63-83 34" fill="#1d3042" stroke="#d5b56d" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M158 244c0-43 34-76 77-76s77 33 77 76-34 77-77 77-77-34-77-77zm42 0a35 35 0 1 0 70 0 35 35 0 0 0-70 0z" fill="#77aaa0" fill-rule="evenodd"/>
+  <path d="M277 244c0-43 34-76 77-76s77 33 77 76-34 77-77 77-77-34-77-77zm42 0a35 35 0 1 0 70 0 35 35 0 0 0-70 0z" fill="#77aaa0" fill-rule="evenodd" transform="translate(-41 0)"/>
+  <circle cx="235" cy="244" r="13" fill="#f4e8c7"/>
+  <circle cx="317" cy="244" r="13" fill="#f4e8c7"/>
+  <path d="m256 276 23 31h-46z" fill="url(#gold)"/>
+  <path d="M213 350h86m-71 20h56m-43 20h30" fill="none" stroke="#77aaa0" stroke-width="8" stroke-linecap="round"/>
+  <path d="M231 333v-24m50 24v-24M256 382v-30" fill="none" stroke="#d5b56d" stroke-width="6" stroke-linecap="round"/>
+</svg>
