@@ -1,12 +1,12 @@
 # Polymatux — Sócrates de Silicio
 
-Polymatux convierte artículos web y videos de YouTube en notas de conocimiento para Obsidian. También permite encontrar notas de Mnemosfera por nombre de archivo.
+Polymatux convierte artículos web y videos de YouTube en notas de conocimiento para Obsidian. También permite encontrar notas de Mnemosfera por título o palabra clave.
 
 ## Funciones
 
 - **Destilar artículo web:** copia el texto del artículo, abre la función y pega su URL. Polymatux procesa el texto copiado y guarda una nota en la bóveda.
 - **Transcribir video de YouTube:** pega la URL; Polymatux obtiene los subtítulos disponibles, crea una nota y la guarda en la bóveda.
-- **Consultar Mnemosfera por nombre:** busca notas de Obsidian cuyo nombre contenga el término indicado. No realiza búsqueda semántica.
+- **Buscar en Mnemosfera:** busca el término en el nombre de las notas y en sus palabras clave YAML. Para notas antiguas, también lee el campo final **Ideas clave**. No realiza búsqueda semántica.
 
 Las notas siguen una estructura filosófica común, incluyen metadatos YAML y conservan URL, ideas clave y entidades al final. Los nombres únicos previenen sobrescribir notas ya existentes.
 

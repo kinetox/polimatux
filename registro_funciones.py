@@ -10,15 +10,20 @@ if FUNCIONES_DIR not in sys.path:
 
 
 def envoltorio_consultar_mnemosfera(termino):
-    from consultar_mnemosfera import buscar_notas_por_nombre
+    from consultar_mnemosfera import buscar_notas
 
-    resultados = buscar_notas_por_nombre(termino)
+    resultados = buscar_notas(termino)
     if not resultados:
-        return f"No encontré notas con '{termino}' en el nombre."
+        return f"No encontré notas con '{termino}' en el título ni en sus palabras clave."
 
-    salida = f"Encontré {len(resultados)} nota(s):\n\n"
-    for numero, ruta in enumerate(resultados[:10], 1):
-        salida += f"{numero}. {os.path.basename(ruta)}\n"
+    salida = f"Encontré {len(resultados)} nota(s) para '{termino}':\n\n"
+    for numero, nota in enumerate(resultados[:10], 1):
+        detalles = []
+        if nota["palabras_clave"]:
+            detalles.append("palabra clave: " + ", ".join(nota["palabras_clave"]))
+        if nota["coincide_nombre"]:
+            detalles.append("coincide en el nombre")
+        salida += f"{numero}. {nota['nombre']} — {'; '.join(detalles)}\n"
     if len(resultados) > 10:
         salida += f"\n… y {len(resultados) - 10} más."
     return salida
@@ -64,11 +69,11 @@ CATALOGO = {
         "descripcion": "Convierte un artículo copiado en una nota filosófica para Obsidian",
         "categoria": "Obsidian",
     },
-    "Consultar Mnemosfera (por nombre)": {
+    "Buscar en Mnemosfera (título o palabra clave)": {
         "funcion": envoltorio_consultar_mnemosfera,
         "necesita_entrada": True,
-        "etiqueta_entrada": "Escribe el término que buscas en el nombre de una nota:",
-        "descripcion": "Encuentra notas de la bóveda por nombre de archivo",
+        "etiqueta_entrada": "Escribe un título o palabra clave de Obsidian:",
+        "descripcion": "Busca por título o por las palabras clave de los metadatos",
         "categoria": "Obsidian",
     },
     "Transcribir video de YouTube": {

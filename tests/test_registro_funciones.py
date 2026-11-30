@@ -11,7 +11,7 @@ from registro_funciones import CATALOGO, obtener_por_categoria
 def test_catalogo_contiene_solo_funciones_de_obsidian():
     assert set(CATALOGO) == {
         "Destilar artículo web",
-        "Consultar Mnemosfera (por nombre)",
+        "Buscar en Mnemosfera (título o palabra clave)",
         "Transcribir video de YouTube",
     }
 
